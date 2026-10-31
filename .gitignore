@@ -1,0 +1,37 @@
+# Локальная конфигурация и секреты
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+*.egg-info/
+
+# Сборка интерфейсов
+node_modules/
+dist/
+build/
+
+# Локальные данные
+*.db
+*.sqlite
+*.sqlite3
+*.log
+data/
+backups/
+
+# Редакторы
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
