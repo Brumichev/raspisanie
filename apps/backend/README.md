@@ -30,3 +30,16 @@
 ## Mini App
 
 Интерфейс обращается к `http://localhost:8000`. Для размещённого приложения задайте `window.IITE_API_BASE_URL` до загрузки `src/app.js` и добавьте адрес сайта в `WEB_ORIGINS`.
+
+## Быстрый запуск на Windows без VPS
+
+Для временного теста используй скрипт `infra/run-local-test.ps1`. Нужны Python, Docker Desktop, `cloudflared` и локальный `schedule_ready.db`. Скопируй `.env.example` в `.env`, задай пароль PostgreSQL и скопируй базу в `database/data/schedule_ready.db`. Затем открой PowerShell в корне репозитория и выполни:
+
+```powershell
+Set-ExecutionPolicy -Scope Process Bypass
+.\infra\run-local-test.ps1
+```
+
+Скрипт установит зависимости, поднимет PostgreSQL, импортирует расписание, запустит API и Mini App на одном адресе. В отдельном окне появится временный `trycloudflare.com` URL. Вставь его в PowerShell по запросу, затем введи новый токен BotFather в скрытое поле. Открой бота в Telegram и отправь `/start`. Окна API и Cloudflare Tunnel оставь открытыми до конца теста.
+
+Временный адрес прекращает работу после остановки туннеля, а новый запуск выдаёт новый URL. Ссылку смогут открыть люди, которым она известна; не публикуй её. Для постоянного размещения понадобится отдельный хостинг.
