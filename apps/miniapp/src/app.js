@@ -3,7 +3,7 @@
   tg?.ready();
   tg?.expand();
 
-  const API_BASE = (window.IITE_API_BASE_URL || 'http://localhost:8000').replace(/\/$/, '');
+  const API_BASE = (window.IITE_API_BASE_URL || '').replace(/\/$/, '');
   const screen = document.querySelector('#screen');
   const groupDialog = document.querySelector('#groupDialog');
   const tabs = [...document.querySelectorAll('.tab')];
