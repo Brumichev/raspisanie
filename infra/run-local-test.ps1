@@ -11,6 +11,7 @@ function Load-ProjectEnv {
     foreach ($line in Get-Content $Path) {
         if ($line -match '^\s*#' -or $line -notmatch '^\s*([^=]+)=(.*)$') { continue }
         $name = $matches[1].Trim()
+        if ($name -eq 'TELEGRAM_BOT_TOKEN') { continue }
         $value = $matches[2].Trim().Trim('"').Trim("'")
         if ($value) { [Environment]::SetEnvironmentVariable($name, $value, 'Process') }
     }
@@ -79,9 +80,10 @@ try {
 
         Write-Host 'Открываю временный HTTPS-туннель. Скопируй trycloudflare.com адрес из нового окна.'
         $tunnelProcess = Start-Process -FilePath (Get-Command cloudflared).Source -ArgumentList 'tunnel --url http://localhost:8000' -PassThru -WindowStyle Normal
-        $miniappUrl = Read-Host 'Вставь сюда HTTPS-адрес туннеля'
+        $miniappUrl = (Read-Host 'Вставь сюда HTTPS-адрес туннеля').Trim()
         if ($miniappUrl -notmatch '^https://[A-Za-z0-9.-]+\.trycloudflare\.com/?$') { throw 'Нужен адрес вида https://....trycloudflare.com' }
         $env:MINIAPP_URL = $miniappUrl.TrimEnd('/')
+        $env:TELEGRAM_BOT_TOKEN = $null
         Read-SecretEnv 'TELEGRAM_BOT_TOKEN' 'Вставь новый токен BotFather (ввод скрыт)'
 
         Write-Host 'Запускаю бота. Теперь открой его в Telegram и отправь /start. Для остановки нажми Ctrl+C.'
