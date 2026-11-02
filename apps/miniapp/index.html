@@ -34,9 +34,11 @@
           <option value="">Выбери курс</option>
           <option value="1">1 курс</option><option value="2">2 курс</option><option value="3">3 курс</option><option value="4">4 курс</option><option value="5">5 курс · специалитет</option>
         </select>
+        <label class="field-label" for="directionSelect">Направление</label>
+        <select id="directionSelect" class="select-control" disabled><option>Сначала выбери курс</option></select>
         <label class="field-label" for="groupSelect">Группа</label>
-        <select id="groupSelect" class="select-control" disabled><option>Список групп загрузится из сервера</option></select>
-        <p class="hint">После подключения API здесь появятся направления и реальные группы.</p>
+        <select id="groupSelect" class="select-control" disabled><option>Сначала выбери направление</option></select>
+        <p class="hint" id="groupLoadState">Направления и группы загружаются с сервера.</p>
         <button class="primary-button" id="saveGroup" type="button" disabled>Сохранить группу</button>
       </form>
     </dialog>
