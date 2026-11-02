@@ -1,7 +1,9 @@
 import os
+from pathlib import Path
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.staticfiles import StaticFiles
 
 from src.api.routes import router
 
@@ -14,3 +16,9 @@ app.add_middleware(
     allow_headers=["Content-Type"],
 )
 app.include_router(router)
+
+# Временный локальный запуск отдаёт Mini App и API с одного origin,
+# чтобы Telegram открывал приложение через один Quick Tunnel.
+miniapp_directory = Path(__file__).resolve().parents[2] / "miniapp"
+if miniapp_directory.is_dir():
+    app.mount("/", StaticFiles(directory=str(miniapp_directory), html=True), name="miniapp")
