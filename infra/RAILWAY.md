@@ -37,10 +37,17 @@ SQLite-файл намеренно не входит в Git. После перв
 ```powershell
 railway login
 railway link
-railway run --service api python apps/backend/scripts/import_sqlite.py --source "project-materials/Курсач/schedule_ready.db"
+railway connect Postgres --tunnel-only
 ```
 
-Выбери в `railway link` нужные проект и environment. CLI передаст переменные сервиса API команде импорта. Установи Python-зависимости проекта локально (`python -m pip install -e apps/backend`) и установи Railway CLI, если они ещё не установлены.
+Выбери нужные проект и environment. Команда откроет SSH-туннель к приватной базе и покажет адрес подключения; оставь это окно открытым. Во втором окне PowerShell установи локальную переменную `DATABASE_URL` в выданный адрес туннеля и выполни:
+
+```powershell
+python -m pip install -e apps/backend
+python apps/backend/scripts/import_sqlite.py --source "project-materials/Курсач/schedule_ready.db"
+```
+
+После импорта закрой туннель сочетанием Ctrl+C. Установи Railway CLI, если он ещё не установлен.
 
 После импорта проверь `https://<публичный-домен-api>/health`, затем открой бота, отправь `/start` и нажми кнопку расписания. Обновление токена и переменных в Railway потребует redeploy сервиса `bot`.
 
