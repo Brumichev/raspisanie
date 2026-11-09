@@ -22,9 +22,16 @@
     return String(value ?? '').replace(/[&<>"']/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
   }
   async function api(path) {
-    const response = await fetch(API_BASE + path, {headers: {'Accept': 'application/json'}});
+    let response;
+    try {
+      response = await fetch(API_BASE + path, {headers: {'Accept': 'application/json'}});
+    } catch {
+      throw new Error('Не удалось связаться с сервером. Проверь подключение и попробуй ещё раз.');
+    }
     if (!response.ok) {
-      let message = `Ошибка сервера (${response.status})`;
+      let message = [502, 503, 504, 530].includes(response.status)
+        ? `Сервер или туннель недоступен (HTTP ${response.status}).`
+        : `Ошибка сервера (HTTP ${response.status}).`;
       try { message = (await response.json()).detail?.message || message; } catch {}
       throw new Error(message);
     }
@@ -64,9 +71,7 @@
     const label = selectedGroup ? `${selectedGroup.course} курс · ${selectedGroup.name}` : 'Выбрать группу';
     return `<button class="group-card" id="chooseGroup"><span class="group-left"><span class="group-icon">${selectedGroup ? escapeHtml(selectedGroup.course) : '＋'}</span><span class="group-meta"><small>МОЯ ГРУППА</small><strong>${escapeHtml(label)}</strong></span></span><span class="chevron">›</span></button>`;
   }
-  function setScheduleContent(data) {
-    const container = document.querySelector('#scheduleContent');
-    if (!container) return;
+  function setScheduleContent(container, data) {
     if (period === 'week') {
       const renderedDays = data.days.filter(day => day.lessons.length);
       if (!renderedDays.length) {
@@ -102,9 +107,11 @@
     try {
       const query = new URLSearchParams({group_id: String(selectedGroup.id), date_from: isoDate(from), date_to: isoDate(to)});
       const data = await api(`/api/v1/schedule?${query}`);
-      setScheduleContent(data);
+      if (container.isConnected) setScheduleContent(container, data);
     } catch (error) {
-      container.innerHTML = `<div class="empty"><div class="empty-icon">!</div><h3>Не удалось загрузить расписание</h3><p>${escapeHtml(error.message)} Проверь соединение с сервером.</p></div>`;
+      if (!container.isConnected) return;
+      container.innerHTML = `<div class="empty"><div class="empty-icon">!</div><h3>Не удалось загрузить расписание</h3><p>${escapeHtml(error.message)}</p><button type="button" class="text-button" data-retry>Повторить</button></div>`;
+      container.querySelector('[data-retry]').addEventListener('click', loadSchedule);
     }
   }
   function renderSchedule() {
@@ -183,6 +190,13 @@
     render();
   }
   async function openGroupDialog() {
+    courseSelect.disabled = true;
+    courseSelect.innerHTML = '<option value="">Выбери курс</option>';
+    directionSelect.disabled = true;
+    directionSelect.innerHTML = '<option>Сначала выбери курс</option>';
+    groupSelect.disabled = true;
+    groupSelect.innerHTML = '<option>Сначала выбери направление</option>';
+    saveGroup.disabled = true;
     groupDialog.showModal();
     const state = document.querySelector('#groupLoadState');
     state.textContent = 'Загружаю курсы…';
@@ -190,7 +204,7 @@
       const result = await api('/api/v1/courses');
       state.textContent = result.items.length ? 'Выбери курс, направление и группу.' : 'В базе пока нет учебных групп.';
       courseSelect.innerHTML = '<option value="">Выбери курс</option>' + result.items.map(item => `<option value="${item.course}">${item.course} курс${Number(item.course) === 5 ? ' · специалитет' : ''}</option>`).join('');
-      courseSelect.disabled = false;
+      courseSelect.disabled = !result.items.length;
     } catch (error) {
       state.textContent = `${error.message} Проверь, запущен ли сервер.`;
     }
@@ -231,12 +245,9 @@
     const option = groupSelect.selectedOptions[0];
     if (!courseSelect.value || !directionSelect.value || !groupSelect.value || !option) return;
     selectedGroup = {id: Number(groupSelect.value), name: option.textContent, course: Number(courseSelect.value)};
-    localStorage.setItem('iite-group', JSON.stringify(selectedGroup));
+    try { localStorage.setItem('iite-group', JSON.stringify(selectedGroup)); } catch {}
     groupDialog.close();
     render();
-  });
-  groupDialog.addEventListener('close', () => {
-    if (selectedGroup) courseSelect.value = String(selectedGroup.course);
   });
   render();
 })();
