@@ -19,6 +19,7 @@ jobs:
           --health-cmd "pg_isready -U runner -d schedule_test"
           --health-interval 5s --health-timeout 5s --health-retries 10
     env:
+      ADMIN_TOKEN: ci-disposable-admin
       DATABASE_URL: postgresql://runner:ci_only@localhost:5432/schedule_test
     steps:
       - uses: actions/checkout@v4
@@ -57,3 +58,18 @@ jobs:
           schedule='http://localhost:8000/api/v1/schedule?group_id=1&date_from=2026-09-01&date_to=2026-09-01'
           curl -fsS "$schedule" | jq -e '.days[0].lessons[0].subject == "Тестовая дисциплина"'
           curl -fsS "$schedule&subgroup=2" | jq -e '.days[0].lessons == []'
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 <<'SQL'
+          INSERT INTO classrooms(code) VALUES ('CI-A'), ('CI-B');
+          UPDATE schedule_entries SET classroom_id = 1 WHERE id = 1;
+          SQL
+          url=http://localhost:8000/api/admin/lessons/1/room
+          payload='{"room_id":2,"expected_rooms":[1]}'
+          test "$(curl -sS -o /dev/null -w '%{http_code}' -X PUT -H 'Content-Type: application/json' -d "$payload" "$url")" = 401
+          cd ../..
+          docker build -t schedule-admin-ci -f apps/admin/Dockerfile .
+          docker run --rm -d --network host --add-host api:127.0.0.1 --name admin-ci schedule-admin-ci
+          curl --retry 10 --retry-connrefused --retry-delay 1 -fsS http://localhost/api/v1/courses | jq -e '.items[0].course == 5'
+          python -m pip install playwright
+          python -m playwright install chromium --with-deps
+          ADMIN_TEST_URL=http://localhost python tests/e2e/admin_room.py
+          test "$(curl -sS -o /dev/null -w '%{http_code}' -X PUT -H "Authorization: Bearer $ADMIN_TOKEN" -H 'Content-Type: application/json' -d "$payload" "$url")" = 409
