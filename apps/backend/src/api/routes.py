@@ -83,6 +83,8 @@ def lessons_for_date(conn, group_id: int, target: date, subgroup: Optional[int])
         return None, []
     rows = conn.execute(
         """SELECT se.id, se.day_of_week, se.lesson_number, lt.start_time, lt.end_time,
+                  COALESCE(array_agg(DISTINCT c.id ORDER BY c.id) FILTER (WHERE c.id IS NOT NULL),
+                           ARRAY[]::integer[]) AS room_ids,
                   s.name AS subject, ty.code AS lesson_type_code, ty.name AS lesson_type,
                   se.subgroup, se.notes,
                   string_agg(DISTINCT t.full_name, ', ' ORDER BY t.full_name) AS teachers,
