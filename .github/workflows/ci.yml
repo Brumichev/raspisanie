@@ -42,3 +42,18 @@ jobs:
           curl --retry 10 --retry-connrefused --retry-delay 1 -fsS http://localhost:8000/health | jq -e '.status == "ok"'
           curl -fsS http://localhost:8000/api/v1/courses | jq -e '.items == []'
           curl -fsS http://localhost:8000/ | grep -qi '<html'
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 <<'SQL'
+          INSERT INTO semesters (academic_year, semester_name, date_from, date_to)
+            VALUES ('2026/2027', 'Осенний', '2026-09-01', '2026-12-30');
+          INSERT INTO academic_weeks (semester_id, week_number, date_from, date_to, week_type)
+            VALUES (1, 1, '2026-09-01', '2026-09-06', 'числитель');
+          INSERT INTO programs (code, education_level) VALUES ('CI', 'специалитет');
+          INSERT INTO student_groups (name, course, program_id) VALUES ('CI-5', 5, 1);
+          INSERT INTO subjects (name) VALUES ('Тестовая дисциплина');
+          INSERT INTO lesson_times (lesson_number) VALUES (1);
+          INSERT INTO schedule_entries (semester_id, group_id, subject_id, day_of_week, lesson_number, subgroup, raw_text, source_page)
+            VALUES (1, 1, 1, 2, 1, 1, 'CI', 1);
+          SQL
+          schedule='http://localhost:8000/api/v1/schedule?group_id=1&date_from=2026-09-01&date_to=2026-09-01'
+          curl -fsS "$schedule" | jq -e '.days[0].lessons[0].subject == "Тестовая дисциплина"'
+          curl -fsS "$schedule&subgroup=2" | jq -e '.days[0].lessons == []'
