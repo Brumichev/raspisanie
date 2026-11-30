@@ -1,0 +1,44 @@
+name: Проверка расписания
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: schedule_test
+          POSTGRES_USER: runner
+          POSTGRES_PASSWORD: ci_only
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U runner -d schedule_test"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      DATABASE_URL: postgresql://runner:ci_only@localhost:5432/schedule_test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Установка зависимостей
+        run: python -m pip install ./apps/backend ./apps/bot
+      - name: Проверка кода и кнопки Telegram
+        run: |
+          python -m compileall -q apps
+          node --check apps/miniapp/src/app.js
+          cd apps/bot
+          MINIAPP_URL=https://example.org python -c "from src.main import main_keyboard, get_webapp_url; assert main_keyboard(get_webapp_url()).keyboard[0][0].web_app.url == 'https://example.org'"
+      - name: Проверка запуска API и Mini App
+        run: |
+          python apps/backend/scripts/apply_migrations.py
+          cd apps/backend
+          python -m uvicorn src.main:app --port 8000 &
+          trap 'kill $!' EXIT
+          curl --retry 10 --retry-connrefused --retry-delay 1 -fsS http://localhost:8000/health | jq -e '.status == "ok"'
+          curl -fsS http://localhost:8000/api/v1/courses | jq -e '.items == []'
+          curl -fsS http://localhost:8000/ | grep -qi '<html'
