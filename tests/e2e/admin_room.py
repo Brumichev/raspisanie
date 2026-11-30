@@ -10,6 +10,17 @@ def main():
     url = os.environ["ADMIN_TEST_URL"].rstrip("/")
     with sync_playwright() as playwright:
         browser = playwright.chromium.launch()
+        student = browser.new_page()
+        student.clock.set_fixed_time("2026-09-01T12:00:00Z")
+        student.route("https://telegram.org/**", lambda route: route.abort())
+        student.goto(os.environ.get("STUDENT_TEST_URL", "http://localhost:8000"))
+        student.locator("#chooseGroup").click()
+        student.get_by_label("Курс", exact=True).select_option("5")
+        student.get_by_label("Направление").select_option("1")
+        student.get_by_label("Группа", exact=True).select_option(label="CI-5")
+        student.get_by_role("button", name="Сохранить группу").click()
+        expect(student.locator(".room-link")).to_contain_text("CI-A")
+
         page = browser.new_page()
         page.goto(url)
         page.get_by_label("Ключ администратора").fill(os.environ["ADMIN_TOKEN"])
@@ -23,6 +34,8 @@ def main():
         with urlopen(url + "/api/v1/schedule?group_id=1&date_from=2026-09-01&date_to=2026-09-01") as response:
             lesson = json.load(response)["days"][0]["lessons"][0]
         assert lesson["classrooms"] == "CI-B" and lesson["room_ids"] == [2]
+        student.reload()
+        expect(student.locator(".room-link")).to_contain_text("CI-B")
         browser.close()
 
 
