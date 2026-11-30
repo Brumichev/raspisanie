@@ -6,6 +6,15 @@ from pathlib import Path
 from typing import Dict, Iterable, List, Sequence, Tuple
 
 import psycopg
+from psycopg import sql
+from psycopg.rows import dict_row
+
+
+IDENTITY_TABLES = (
+    "semesters", "academic_weeks", "programs", "student_groups", "subjects",
+    "teachers", "lesson_types", "classrooms", "schedule_entries",
+)
+IMPORT_TABLES = IDENTITY_TABLES + ("buildings", "floors", "lesson_times", "schedule_teachers", "schedule_classrooms")
 
 
 def read_rows(db: sqlite3.Connection, table: str, columns: Sequence[str]):
@@ -34,6 +43,7 @@ def upsert(conn: psycopg.Connection, table: str, columns: Sequence[str], rows: I
 def main() -> None:
     parser = argparse.ArgumentParser(description="Перенос schedule_ready.db в PostgreSQL")
     parser.add_argument("--source", required=True, help="Путь к существующей SQLite-базе расписания")
+    parser.add_argument("--only-if-empty", action="store_true", help="Пропустить импорт, если в PostgreSQL уже есть данные")
     args = parser.parse_args()
     database_url = os.environ.get("DATABASE_URL")
     if not database_url:
@@ -42,10 +52,21 @@ def main() -> None:
     if not source_path.is_file():
         raise SystemExit("Файл базы не найден: " + str(source_path))
 
-    source = sqlite3.connect("file:" + str(source_path.resolve()) + "?mode=ro", uri=True)
+    source = sqlite3.connect(source_path.resolve().as_uri() + "?mode=ro", uri=True)
     source.row_factory = sqlite3.Row
     try:
-        with psycopg.connect(database_url) as target:
+        with psycopg.connect(database_url, connect_timeout=5) as target:
+            # Сериализуем запуски импортёра, включая проверку пустой базы.
+            target.execute("LOCK TABLE semesters IN SHARE ROW EXCLUSIVE MODE")
+            if args.only_if_empty:
+                has_data = sql.SQL(" OR ").join(
+                    sql.SQL("EXISTS (SELECT FROM {})").format(sql.Identifier(table)) for table in IMPORT_TABLES
+                )
+                if target.execute(sql.SQL("SELECT {}").format(has_data)).fetchone()[0]:
+                    print("Импорт пропущен: в PostgreSQL уже есть данные.")
+                    return
+
+            source.execute("BEGIN")
             program_rows = read_rows(source, "programs", ["id", "code", "name", "education_level"])
             program_rows = [row for row in program_rows if row["education_level"] in ("бакалавриат", "специалитет")]
             program_ids = {row["id"] for row in program_rows}
@@ -62,7 +83,7 @@ def main() -> None:
             ]) if row["group_id"] in group_ids and row["semester_id"] in semester_ids]
             lesson_ids = {row["id"] for row in lesson_rows}
 
-            with target.cursor() as cursor:
+            with target.cursor(row_factory=dict_row) as cursor:
                 upsert(target, "semesters", ["id", "academic_year", "semester_name", "date_from", "date_to"], semester_rows)
                 weeks = read_rows(source, "academic_weeks", ["id", "semester_id", "week_number", "date_from", "date_to", "week_type"])
                 upsert(target, "academic_weeks", ["id", "semester_id", "week_number", "date_from", "date_to", "week_type"], weeks)
@@ -110,7 +131,7 @@ def main() -> None:
                         "INSERT INTO schedule_classrooms (schedule_entry_id, classroom_id) VALUES (%s, %s) ON CONFLICT DO NOTHING",
                         (lesson_id, classroom_id),
                     )
-                for table in ("semesters", "academic_weeks", "programs", "student_groups", "subjects", "teachers", "lesson_types", "classrooms", "schedule_entries"):
+                for table in IDENTITY_TABLES:
                     cursor.execute(
                         "SELECT setval(pg_get_serial_sequence(%s, 'id'), COALESCE((SELECT MAX(id) FROM \"" + table + "\"), 1), true)",
                         (table,),

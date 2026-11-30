@@ -44,12 +44,12 @@ railway connect Postgres --tunnel-only
 
 ```powershell
 python -m pip install -e apps/backend
-python apps/backend/scripts/import_sqlite.py --source "project-materials/Курсач/schedule_ready.db"
+python apps/backend/scripts/import_sqlite.py --source "database/data/schedule_ready.db" --only-if-empty
 ```
 
-После импорта закрой туннель сочетанием Ctrl+C. Установи Railway CLI, если он ещё не установлен.
+Если файл хранится в другом месте, укажи его путь в `--source`. Флаг `--only-if-empty` пропускает импорт, если в PostgreSQL уже есть данные. После импорта закрой туннель сочетанием Ctrl+C.
 
-После импорта проверь `https://<публичный-домен-api>/health`, затем открой бота, отправь `/start` и нажми кнопку расписания. Обновление токена и переменных в Railway потребует redeploy сервиса `bot`.
+После импорта проверь `/health` и `/api/v1/courses` на публичном домене `api`. Список курсов должен содержать данные. Затем открой бота, отправь `/start` и нажми кнопку расписания. Обновление токена и переменных в Railway потребует redeploy сервиса `bot`.
 
 ## Расходы и время работы
 
