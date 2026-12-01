@@ -43,5 +43,15 @@ services:
     depends_on:
       - api
 
+  bot:
+    profiles: ["bot"]
+    build:
+      context: ..
+      dockerfile: apps/bot/Dockerfile
+    restart: unless-stopped
+    environment:
+      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
+      MINIAPP_URL: ${MINIAPP_URL:-}
+
 volumes:
   postgres_data:

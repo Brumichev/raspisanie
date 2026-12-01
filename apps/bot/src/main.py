@@ -4,8 +4,9 @@ import sys
 
 from aiogram import Bot, Dispatcher, Router
 from aiogram.enums import ChatType
-from aiogram.filters import CommandStart
+from aiogram.filters import Command, CommandStart
 from aiogram.types import (
+    BotCommand,
     KeyboardButton,
     MenuButtonWebApp,
     Message,
@@ -37,9 +38,15 @@ async def start(message: Message, webapp_url: str) -> None:
         await message.answer("Открой бота в личном чате, чтобы запустить расписание.")
         return
     await message.answer(
-        "Привет! Здесь можно открыть расписание ИИТЭ и карту кабинетов.",
+        "Привет! Открой расписание ИИТЭ кнопкой ниже.\n"
+        "В профиле выбери группу и подгруппу, а во вкладке «Карта» найди кабинет корпуса № 2.",
         reply_markup=main_keyboard(webapp_url),
     )
+
+
+@router.message(Command("schedule"))
+async def schedule(message: Message, webapp_url: str) -> None:
+    await start(message, webapp_url)
 
 
 @router.message()
@@ -55,10 +62,14 @@ async def run() -> None:
     bot = Bot(token=token)
     dispatcher = Dispatcher()
     dispatcher.include_router(router)
-    await bot.set_chat_menu_button(
-        menu_button=MenuButtonWebApp(text="Расписание", web_app=WebAppInfo(url=webapp_url))
-    )
     try:
+        await bot.set_my_commands([
+            BotCommand(command="start", description="Начать работу"),
+            BotCommand(command="schedule", description="Открыть расписание"),
+        ])
+        await bot.set_chat_menu_button(
+            menu_button=MenuButtonWebApp(text="Расписание", web_app=WebAppInfo(url=webapp_url))
+        )
         await dispatcher.start_polling(bot, webapp_url=webapp_url)
     finally:
         await bot.session.close()
@@ -68,7 +79,8 @@ def main() -> None:
     try:
         asyncio.run(run())
     except Exception as error:
-        print("Ошибка запуска бота: " + str(error), file=sys.stderr)
+        message = str(error) if isinstance(error, RuntimeError) else type(error).__name__
+        print("Ошибка запуска бота: " + message, file=sys.stderr)
         raise SystemExit(1)
 
 
