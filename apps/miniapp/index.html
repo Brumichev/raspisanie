@@ -1,48 +1,18 @@
 <!doctype html>
-<html lang="ru">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <meta name="theme-color" content="#f4f6fb" />
-    <meta name="description" content="Расписание ИИТЭ в Telegram" />
-    <title>Расписание ИИТЭ</title>
-    <link rel="stylesheet" href="./src/styles.css" />
-    <script src="https://telegram.org/js/telegram-web-app.js"></script>
-  </head>
-  <body>
-    <div class="app-shell">
-      <header class="topbar">
-        <div class="brand"><span class="brand-mark">И</span><span>расписание <b>иитэ</b></span></div>
-        <button class="avatar" id="profileShortcut" aria-label="Открыть профиль">А</button>
-      </header>
+<html lang="ru"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Расписание ИИТЭ</title>
+<link rel="stylesheet" href="./src/styles.css">
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<script src="./src/app.js" defer></script>
+</head><body><main><header><b>Расписание ИИТЭ</b><div><button id="theme" aria-label="Сменить тему">◐</button></div></header><section id="schedule"><div class="panel" id="setup"><h2>Расписание твоей группы</h2><p id="startupStatus" role="status">Загружаем группы…</p><button class="study-action" id="chooseGroup" type="button">Выбрать группу</button> <button class="study-action" id="retryStartup" type="button" hidden>Повторить</button></div><div id="scheduleContent" hidden><button class="study-card" id="studyCard" type="button" aria-label="Изменить учебную группу"><strong id="studyGroup"></strong><small id="studyDirection"></small><span aria-hidden="true">›</span></button><div class="date-row"><h1 id="date"></h1><button id="today" hidden>Сегодня</button></div><p id="subtitle"></p><nav class="week-nav" id="weekNav" aria-label="Переключение недель" hidden><button id="prevWeek" aria-label="Предыдущая неделя">‹</button><button id="currentWeek">Текущая неделя</button><button id="nextWeek" aria-label="Следующая неделя">›</button></nav><nav class="days" aria-label="Дни недели"></nav><div id="featured"></div><div class="section row"><b>Занятия</b><div class="switch"><button id="dayMode">День</button><button id="weekMode">Неделя</button></div></div><div id="lessons"></div></div></section><section id="map" hidden><h1>Карта</h1><p>Корпус № 2 · аудитории</p><div class="panel"><h2>Найти кабинет</h2><input id="roomSearch" type="search" aria-label="Номер или название места" placeholder="Номер, кафедра или название"></div><div class="panel"><h2 id="roomHeading" tabindex="-1">Важные места</h2><div id="roomList" aria-live="polite"></div></div><div class="panel"><h2>План этажей</h2><div id="floorContent">Выбери кабинет, чтобы посмотреть этаж.</div></div></section><section id="profile" hidden><h1>Профиль</h1><p>Настройки приложения</p><div class="panel"><h2>Моя учёба</h2><form class="study-form" id="studyForm">
+<label>Поиск группы<input id="groupSearch" type="search" placeholder="Например, ИБ-125" autocomplete="off"></label>
+<div class="group-results" id="groupResults" aria-live="polite"></div>
+<label>Курс<select id="course" required></select></label>
+<label>Направление<select id="direction" required></select></label>
+<label>Группа<select id="group" required></select></label>
+<label id="subgroupField" hidden>Подгруппа<select id="subgroup"></select></label>
+<button class="study-action" id="saveStudy" type="submit" disabled>Сохранить</button>
+<p id="studyStatus" role="status" hidden></p>
+</form></div><div class="panel profileRow"><span>Тема</span><button class="chip" id="pTheme"></button></div></section></main><nav class="dock" aria-label="Основная навигация"><button data-tab="schedule"><span class="iconplate"><svg aria-hidden="true" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="4"/><path d="M7 3v4m10-4v4M3 10h18m-13 5h4"/></svg></span>Расписание</button><button data-tab="map"><span class="iconplate"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m3 6 6-3 6 3 6-3v15l-6 3-6-3-6 3zM9 3v15m6-12v15"/></svg></span>Карта</button><button data-tab="profile"><span class="iconplate"><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3-7 8-7s8 3 8 7"/></svg></span>Профиль</button></nav><dialog><small id="detailTime"></small><h2 id="detailTitle"></h2><p id="detailBody"></p><div id="detailRooms" class="room-links"></div><button id="close">Готово</button></dialog>
 
-      <main id="screen" aria-live="polite"></main>
-
-      <nav class="tabbar" aria-label="Основная навигация">
-        <button class="tab active" data-tab="schedule"><span class="tab-icon">▦</span><span>Расписание</span></button>
-        <button class="tab" data-tab="map"><span class="tab-icon">⌖</span><span>Карта</span></button>
-        <button class="tab" data-tab="profile"><span class="tab-icon">◉</span><span>Профиль</span></button>
-      </nav>
-    </div>
-
-    <dialog id="groupDialog" class="sheet">
-      <form method="dialog" class="sheet-inner">
-        <div class="sheet-grabber"></div>
-        <div class="sheet-heading"><div><p class="eyebrow">НАСТРОЙКА</p><h2>Выбери свою группу</h2></div><button class="icon-button" value="cancel" aria-label="Закрыть">×</button></div>
-        <label class="field-label" for="courseSelect">Курс</label>
-        <select id="courseSelect" class="select-control">
-          <option value="">Выбери курс</option>
-          <option value="1">1 курс</option><option value="2">2 курс</option><option value="3">3 курс</option><option value="4">4 курс</option><option value="5">5 курс · специалитет</option>
-        </select>
-        <label class="field-label" for="directionSelect">Направление</label>
-        <select id="directionSelect" class="select-control" disabled><option>Сначала выбери курс</option></select>
-        <label class="field-label" for="groupSelect">Группа</label>
-        <select id="groupSelect" class="select-control" disabled><option>Сначала выбери направление</option></select>
-        <p class="hint" id="groupLoadState">Направления и группы загружаются с сервера.</p>
-        <button class="primary-button" id="saveGroup" type="button" disabled>Сохранить группу</button>
-      </form>
-    </dialog>
-
-    <script src="./src/app.js"></script>
-  </body>
-</html>
+</body></html>

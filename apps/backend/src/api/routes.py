@@ -198,3 +198,27 @@ def floor_map(floor_id: int):
     except (PsycopgError, DatabaseNotConfigured) as error:
         raise database_error(error) from None
     return {"floor": floor, "rooms": rooms}
+
+
+@router.get("/api/v1/miniapp")
+def miniapp_configuration():
+    try:
+        with connection() as conn:
+            groups = conn.execute(
+                """SELECT g.id, g.name, g.course, p.code AS direction_code,
+                          ARRAY(SELECT DISTINCT se.subgroup
+                                FROM schedule_entries se
+                                WHERE se.group_id = g.id AND se.is_active
+                                  AND se.subgroup BETWEEN 1 AND 2
+                                ORDER BY se.subgroup) AS subgroups
+                   FROM student_groups g JOIN programs p ON p.id = g.program_id
+                   WHERE g.course BETWEEN 1 AND 5 AND p.education_level <> 'магистратура'
+                   ORDER BY g.course, p.code, g.name"""
+            ).fetchall()
+            weeks = conn.execute(
+                """SELECT week_number, date_from, date_to, week_type
+                   FROM academic_weeks ORDER BY date_from, week_number"""
+            ).fetchall()
+    except (PsycopgError, DatabaseNotConfigured) as error:
+        raise database_error(error) from None
+    return {"groups": groups, "weeks": weeks}
