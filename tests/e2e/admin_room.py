@@ -17,8 +17,8 @@ def main():
         student.locator("#chooseGroup").click()
         student.get_by_label("Поиск группы").fill("ci5")
         student.get_by_role("button", name="CI-5 · 5 курс").click()
-        expect(student.get_by_label("Курс", exact=True)).to_have_value("5")
-        expect(student.get_by_label("Направление")).to_have_value("CI")
+        expect(student.get_by_role("combobox", name="Курс", exact=True)).to_have_value("5")
+        expect(student.get_by_role("combobox", name="Направление", exact=True)).to_have_value("CI")
         student.get_by_role("button", name="Сохранить", exact=True).click()
         expect(student.locator(".lesson-entry .room-links")).to_contain_text("CI-A")
 
