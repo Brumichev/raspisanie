@@ -15,11 +15,12 @@ def main():
         student.route("https://telegram.org/**", lambda route: route.abort())
         student.goto(os.environ.get("STUDENT_TEST_URL", "http://localhost:8000"))
         student.locator("#chooseGroup").click()
-        student.get_by_label("Курс", exact=True).select_option("5")
-        student.get_by_label("Направление").select_option("1")
-        student.get_by_label("Группа", exact=True).select_option(label="CI-5")
-        student.get_by_role("button", name="Сохранить группу").click()
-        expect(student.locator(".room-link")).to_contain_text("CI-A")
+        student.get_by_label("Поиск группы").fill("ci5")
+        student.get_by_role("button", name="CI-5 · 5 курс").click()
+        expect(student.get_by_label("Курс", exact=True)).to_have_value("5")
+        expect(student.get_by_label("Направление")).to_have_value("CI")
+        student.get_by_role("button", name="Сохранить", exact=True).click()
+        expect(student.locator(".lesson-entry .room-links")).to_contain_text("CI-A")
 
         page = browser.new_page()
         page.goto(url)
@@ -35,7 +36,7 @@ def main():
             lesson = json.load(response)["days"][0]["lessons"][0]
         assert lesson["classrooms"] == "CI-B" and lesson["room_ids"] == [2]
         student.reload()
-        expect(student.locator(".room-link")).to_contain_text("CI-B")
+        expect(student.locator(".lesson-entry .room-links")).to_contain_text("CI-B")
         browser.close()
 
 
