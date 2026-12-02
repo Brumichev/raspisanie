@@ -68,3 +68,23 @@ dialog .room-link{margin-top:5px}
 .lesson-entry .lesson .title::before{content:'';position:absolute;left:0;top:50%;transform:translateY(-50%);width:3px;height:60px;background:#8781dc}
 .lesson-entry .room-links{padding:4px 8px 4px 0}
 .lesson-entry .room-link{white-space:nowrap;padding-inline:0}
+
+/* Approved schedule preview v8 */
+.room-static{cursor:default}
+.lesson-entry .room-links{justify-items:stretch;text-align:center}
+.lesson-entry .room-link{display:flex;align-items:center;justify-content:center;text-align:center;width:100%;font:inherit;font-weight:700;padding:0;line-height:normal}
+.lesson-entry[data-type="Лекция"]{--lesson-accent:#8781dc}
+.lesson-entry[data-type="Практическая работа"]{--lesson-accent:#72a7dc}
+.lesson-entry[data-type="Лабораторная работа"]{--lesson-accent:#70b99a}
+.lesson-entry .lesson .title::before{background:var(--lesson-accent,#8781dc)}
+.lesson-entry .lesson .title small{font-size:12px;line-height:1.35}
+.hero{padding:var(--panel-padding);display:grid;grid-template-columns:minmax(0,1fr);gap:0}
+.hero>small{font-size:12px;line-height:1.4;opacity:.92}
+.hero h2{margin:12px 0 5px;max-width:100%;overflow-wrap:break-word;line-height:1.2}
+.hero .kind{margin:0;font-size:13px;line-height:1.4}
+.hero-footer{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:12px;padding-top:10px;border-top:1px solid #ffffff26}
+.hero-footer p{margin:0;font-size:14px;min-width:0;overflow-wrap:anywhere}
+.hero .hero-footer .room-links{justify-content:flex-end;flex-shrink:0;max-width:55%}
+.hero .hero-footer .room-link{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 12px;border-radius:12px;background:#ffffff20;font-size:13px;flex-shrink:0;text-decoration:none}
+.hero .hero-footer .room-link:focus-visible{outline:2px solid white;outline-offset:2px}
+dialog .room-static{display:grid;align-content:center}
