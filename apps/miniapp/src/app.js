@@ -223,7 +223,7 @@ function addRoom(code){
 function roomLinks(value){
  return (value??'').split(',').map(code=>code.trim()).filter(Boolean).map(code=>{
   const building=code.match(/-(\d+)$/)?.[1];
-  const label='Каб. '+escapeText(code);
+  const label=escapeText(code);
   if(building==='2')return '<button type="button" class="room-link" data-room="'+escapeText(code)+'">'+label+'</button>';
   return '<span>'+label+(building?' · корпус '+building:'')+'</span>';
  }).join('');
