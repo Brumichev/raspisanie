@@ -220,12 +220,23 @@ function addRoom(code){
   rooms.push([code,'Аудитория','',0,null]);
  }
 }
+function lessonType(code,name){
+ const value=String(code??'').trim().toLowerCase();
+ const label=String(name??'').trim().toLowerCase();
+ if(value==='лк'||label==='лекция')return 'Лекция';
+ if(value==='пр'||label.startsWith('практи'))return 'Практическая работа';
+ if(value==='лб'||label.startsWith('лаборатор'))return 'Лабораторная работа';
+ return String(name??'').trim();
+}
+function lessonMeta(r){
+ return [r[8],r[7]?'подгр. '+r[7]:''].filter(Boolean).join(' · ');
+}
 function roomLinks(value){
  return (value??'').split(',').map(code=>code.trim()).filter(Boolean).map(code=>{
   const building=code.match(/-(\d+)$/)?.[1];
   const label=escapeText(code);
   if(building==='2')return '<button type="button" class="room-link" data-room="'+escapeText(code)+'">'+label+'</button>';
-  return '<span>'+label+(building?' · корпус '+building:'')+'</span>';
+  return '<span class="room-link room-static">'+label+'</span>';
  }).join('');
 }
 document.body.addEventListener('click',event=>{
@@ -278,7 +289,7 @@ async function render(){
   if(request!==scheduleRequest)return;
   rows=displayedRows=result.days.flatMap(({lessons})=>lessons.map(lesson=>[
    lesson.day_of_week,lesson.lesson_number,String(lesson.start_time??'').slice(0,5),
-   String(lesson.end_time??'').slice(0,5),lesson.subject,lesson.teachers,lesson.classrooms,lesson.subgroup,
+   String(lesson.end_time??'').slice(0,5),lesson.subject,lesson.teachers,lesson.classrooms,lesson.subgroup,lessonType(lesson.lesson_type_code,lesson.lesson_type),
   ]));
  }catch{
   if(request!==scheduleRequest)return;
@@ -287,9 +298,9 @@ async function render(){
   return;
  }
  const first=rows.find(r=>r[0]===day+1);
- $('#featured').innerHTML=(!weekly&&first)?'<article class="hero"><small>Первая пара · '+first[2]+' - '+first[3]+'</small><h2>'+escapeText(first[4])+'</h2><p>'+escapeText(first[5])+'</p><div class="room-links">'+(roomLinks(first[6])||'<span>Кабинет не указан</span>')+'</div></article>':'';
+ $('#featured').innerHTML=(!weekly&&first)?'<article class="hero"><small>Первая пара · '+first[2]+' - '+first[3]+'</small><h2>'+escapeText(first[4])+'</h2><p class="kind">'+escapeText(lessonMeta(first))+'</p><div class="hero-footer"><p>'+escapeText(first[5])+'</p><div class="room-links">'+(roomLinks(first[6])||'<span>Кабинет не указан</span>')+'</div></div></article>':'';
  $('#lessons').innerHTML=(weekly?dates.map((_,i)=>i).slice(startDay,endDay+1):[day]).map(i=>{
- const items=rows.map((r,n)=>r[0]===i+1?'<div class="lesson-entry"><button class="lesson" data-index="'+n+'"><span><b>'+r[2]+'</b><small>'+r[3]+'</small></span><span class="title">'+escapeText(r[4])+'<small>'+escapeText(r[7]?'подгр. '+r[7]:'')+'</small></span></button><div class="room-links">'+roomLinks(r[6])+'</div></div>':'').join('');
+ const items=rows.map((r,n)=>r[0]===i+1?'<div class="lesson-entry" data-type="'+escapeText(r[8])+'"><button class="lesson" data-index="'+n+'"><span><b>'+r[2]+'</b><small>'+r[3]+'</small></span><span class="title">'+escapeText(r[4])+'<small>'+escapeText(lessonMeta(r))+'</small></span></button><div class="room-links">'+roomLinks(r[6])+'</div></div>':'').join('');
  return (weekly?'<h3 class="weektitle">'+names[i]+', '+dates[i]+'</h3>':'')+'<div class="list">'+(items||'<p class="empty">Пар нет</p>')+'</div>';
  }).join('');
 }
@@ -309,7 +320,7 @@ $('#today').onclick=()=>{
 };
 $('#theme').onclick=switchTheme;$('#pTheme').onclick=switchTheme;
 $('#dayMode').onclick=()=>{weekly=false;render()};$('#weekMode').onclick=()=>{weekly=true;render()};
-$('#lessons').onclick=e=>{const b=e.target.closest('button[data-index]');if(!b)return;const r=displayedRows[+b.dataset.index];$('#detailTime').textContent=dates[r[0]-1]+' · '+r[1]+' пара · '+r[2]+' - '+r[3];$('#detailTitle').textContent=r[4];$('#detailBody').textContent=[r[5],r[7]?'Подгруппа '+r[7]:''].filter(Boolean).join(' · ');$('#detailRooms').innerHTML=roomLinks(r[6]);$('dialog').showModal();};
+$('#lessons').onclick=e=>{const b=e.target.closest('button[data-index]');if(!b)return;const r=displayedRows[+b.dataset.index];$('#detailTime').textContent=dates[r[0]-1]+' · '+r[1]+' пара · '+r[2]+' - '+r[3];$('#detailTitle').textContent=r[4];$('#detailBody').textContent=[r[5],r[8],r[7]?'Подгруппа '+r[7]:''].filter(Boolean).join(' · ');$('#detailRooms').innerHTML=roomLinks(r[6]);$('dialog').showModal();};
 $('#close').onclick=()=>$('dialog').close();
 async function initialize(){
  $('#chooseGroup').disabled=true;
