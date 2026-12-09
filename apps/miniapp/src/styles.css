@@ -88,3 +88,7 @@ dialog .room-link{margin-top:5px}
 .hero .hero-footer .room-link{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 12px;border-radius:12px;background:#ffffff20;font-size:13px;flex-shrink:0;text-decoration:none}
 .hero .hero-footer .room-link:focus-visible{outline:2px solid white;outline-offset:2px}
 dialog .room-static{display:grid;align-content:center}
+
+#buildingMap{display:block;width:100%;height:clamp(440px,72dvh,780px);border:0;border-radius:12px}
+#roomDirectory summary{cursor:pointer;font-weight:700}
+#roomDirectory .panel{border:1px solid var(--line);padding:12px}
