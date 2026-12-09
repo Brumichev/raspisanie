@@ -1,0 +1,468 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Карта корпуса № 2 · Расписание ИИТЭ</title>
+<style>
+:root{color-scheme:light;--bg:#edf2f7;--panel:#fff;--line:#d8e2ee;--ink:#172a42;--muted:#52657d;--accent:#1859a6;--surface:#e0eafa;--hall:#fbfdff;--room:#fbfdff;--feature:#cce5ff;--shadow:#23446212}
+:root[data-theme=dark]{color-scheme:dark;--bg:#17171e;--panel:#17171e;--line:#64647c;--ink:#f3f0ff;--muted:#9292ac;--accent:#cbbaff;--surface:#252734;--hall:#282939;--room:#3d4055;--feature:#494465;--shadow:#0000}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,sans-serif}
+main{max-width:1320px;margin:auto;padding:clamp(12px,3vw,36px)}header,.toolbar,.foot{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+h1{font-size:clamp(26px,4vw,40px);margin:0;letter-spacing:-.04em}.address{margin:3px 0 16px;color:var(--muted)}
+button,input,summary{font:inherit}button{cursor:pointer;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:11px;min-height:44px;padding:8px 13px}button:hover{border-color:var(--accent)}
+:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+.toolbar{margin-bottom:10px}.floors,.controls{display:flex;gap:5px}.floors button{min-width:44px}.floors [aria-pressed=true]{color:var(--accent);background:var(--surface);border-color:var(--accent);font-weight:750}
+.search{position:relative;flex:0 1 360px}input{width:100%;height:44px;padding:0 12px;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:11px}input::placeholder{color:var(--muted)}
+.results{position:absolute;z-index:3;top:calc(100% + 6px);width:100%;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:6px;max-height:42vh;overflow:auto;box-shadow:0 10px 24px var(--shadow)}
+.results button{width:100%;text-align:left;border:0}.results p{margin:8px}.stage{position:relative;background:var(--panel);border:1px solid var(--line);border-radius:18px;overflow:hidden;box-shadow:0 14px 40px var(--shadow)}
+svg#map{display:block;width:100%;height:clamp(390px,65vh,760px);touch-action:none;cursor:grab}svg.dragging{cursor:grabbing}.controls{position:absolute;bottom:12px;right:12px}.controls button{min-width:44px}
+.outline{fill:var(--surface);stroke:var(--muted);stroke-width:2}.outline-border{fill:none;stroke:var(--muted);stroke-width:2;pointer-events:none}.passages{fill:var(--hall);stroke:var(--line);stroke-width:1.6}.wall{fill:none;stroke:var(--muted);stroke-width:1.6}
+.room-zone{cursor:pointer}.room-zone rect{fill:var(--room);stroke:var(--line);stroke-width:.85}.room-zone.feature rect,.room-zone:hover rect,.room-zone.active rect,.room-zone.keyboard-focus rect{fill:var(--feature)}
+.room-zone .selection-edges{fill:none;stroke:var(--accent);stroke-width:2.3;visibility:hidden;pointer-events:none}
+.room-zone:hover .selection-edges,.room-zone.active .selection-edges,.room-zone.keyboard-focus .selection-edges{visibility:visible}
+.room.banded{pointer-events:none;outline:none}.room.banded text{font-weight:750}.sign{paint-order:stroke;stroke:var(--hall);stroke-width:2.5;stroke-linejoin:round}
+.building-name{display:block;color:var(--accent);font-size:13px;font-weight:750;letter-spacing:.045em;text-transform:uppercase}.stage{border:0;border-top:1px solid var(--line);border-radius:0 0 12px 12px}.stair .stair-label{fill:var(--ink);font-size:10px;font-weight:700}
+@media(min-width:621px){svg#map{height:clamp(440px,81vh,900px)}}
+.sign.entrance{fill:var(--accent);font-weight:750}
+.door-opening{fill:none;stroke:var(--hall);stroke-width:3.4;pointer-events:none}
+.room{cursor:pointer}.room rect{fill:var(--room);stroke:var(--line);stroke-width:1.3}.room.feature rect{fill:var(--feature)}.room:hover rect,.room:focus rect,.room.active rect{stroke:var(--accent);stroke-width:2.5}.room.active rect{fill:var(--feature)}
+.room text{fill:var(--ink);font-size:12px;font-weight:700;pointer-events:none}.sign{fill:var(--muted);font-size:12px;font-weight:650;pointer-events:none}.stair rect{fill:var(--accent)}.stair path{fill:none;stroke:var(--panel);stroke-width:1.7}
+.foot{margin-top:12px;color:var(--muted);font-size:14px}.selection{color:var(--ink);min-height:24px}.selection strong{color:var(--accent)}
+@media(max-width:620px){.search{flex-basis:100%}.toolbar{gap:8px}svg#map{height:clamp(400px,60dvh,640px)}.controls{bottom:8px;right:8px}.foot{gap:4px}}
+.embedded main{padding:0}.embedded header{display:none}.embedded .stage{border:1px solid var(--line);border-radius:12px}
+.embedded svg#map{height:calc(100vh - 112px);min-height:290px}.embedded .foot{margin-top:5px}
+@media(min-width:621px){.embedded svg#map{height:calc(100vh - 65px)}}
+</style>
+</head>
+<body>
+<main>
+<header><div><span class="building-name">Корпус № 2</span><h1 id="floorTitle">Первый этаж</h1><p class="address" id="address"></p></div><button id="theme" type="button"></button></header>
+<div class="toolbar">
+  <nav class="floors" id="floors" aria-label="Этаж"></nav>
+  <div class="search"><input id="query" type="search" aria-label="Найти кабинет" placeholder="Найти кабинет" autocomplete="off" aria-controls="results" aria-expanded="false"><div id="results" class="results" hidden></div></div>
+</div>
+<div class="stage">
+  <svg id="map" aria-label="План этажа" xmlns="http://www.w3.org/2000/svg"><g id="drawing"></g></svg>
+  <div class="controls" aria-label="Масштаб карты">
+    <button id="minus" type="button" aria-label="Уменьшить">−</button>
+    <button id="plus" type="button" aria-label="Увеличить">+</button>
+    <button id="reset" type="button" aria-label="Показать весь этаж">Весь этаж</button>
+  </div>
+</div>
+<div class="foot"><div class="selection" id="selection" role="status"></div><label id="notesLabel" hidden><input id="notes" type="checkbox" style="width:auto;height:auto"> Рукописные пометки</label></div>
+</main>
+<script id="data" type="application/json">{"format":"vlgu-korpus2-editor","version":1,"building":2,"address":"Владимир, ул. Белоконской, 5","floors":[{"floor":1,"name":"1 этаж","items":[{"id":"1:outline","type":"outline","title":"Контур корпуса","rings":[[[35,30],[200,30],[200,525],[808,525],[808,30],[977,30],[977,625],[534,625],[534,645],[460,645],[460,625],[35,625]]]},{"id":"1:passages","type":"passages","title":"Проходы","rings":[[[119,580],[56,580],[56,552],[93,552],[93,85],[138,85],[138,485],[192,485],[192,485],[192,485],[192,533],[215,533],[474,533],[534,533],[815,533],[816,533],[816,485],[870,485],[870,464],[870,85],[915,85],[915,465],[915,535],[915,580],[815,580],[815,590],[795,590],[520,590],[520,625],[474,625],[474,590],[255,590],[255,580],[255,580]]]},{"id":"1:102","type":"room","code":"102","title":"Аудитория","x":80,"y":590,"note":"","kind":"room","source":"","group":null},{"id":"1:101","type":"room","code":"101","title":"Аудитория","x":157,"y":591,"note":"","kind":"room","source":"","group":null},{"id":"1:128","type":"room","code":"128","title":"Аудитория","x":320,"y":600,"note":"","kind":"room","source":"","group":null},{"id":"1:127","type":"room","code":"127","title":"Аудитория","x":635,"y":600,"note":"","kind":"room","source":"","group":null},{"id":"1:126","type":"room","code":"126","title":"Аудитория","x":680,"y":600,"note":"","kind":"room","source":"","group":null},{"id":"1:125","type":"room","code":"125","title":"Аудитория","x":720,"y":600,"note":"","kind":"room","source":"","group":null},{"id":"1:124","type":"room","code":"124","title":"Аудитория","x":760,"y":600,"note":"","kind":"room","source":"","group":null},{"id":"1:120","type":"room","code":"120","title":"Аудитория","x":845,"y":590,"note":"","kind":"room","source":"","group":null},{"id":"1:119","type":"room","code":"119","title":"Аудитория","x":895,"y":590,"note":"","kind":"room","source":"","group":null},{"id":"1:109","type":"room","code":"109","title":"Аудитория","x":76,"y":106,"note":"","kind":"room","source":"","group":null},{"id":"1:106","type":"room","code":"106","title":"Аудитория","x":76,"y":204,"note":"","kind":"room","source":"","group":null},{"id":"1:106б","type":"room","code":"106б","title":"Аудитория","x":72,"y":292,"note":"","kind":"room","source":"","group":null},{"id":"1:106а","type":"room","code":"106а","title":"Аудитория","x":72,"y":350,"note":"","kind":"room","source":"","group":null},{"id":"1:105а","type":"room","code":"105а","title":"Аудитория","x":72,"y":385,"note":"","kind":"room","source":"","group":null},{"id":"1:105б","type":"room","code":"105б","title":"Аудитория","x":72,"y":431,"note":"","kind":"room","source":"","group":null},{"id":"1:103","type":"room","code":"103","title":"Аудитория","x":76,"y":538,"note":"","kind":"room","source":"","group":null},{"id":"1:110","type":"room","code":"110","title":"Аудитория","x":155,"y":106,"note":"","kind":"room","source":"","group":null},{"id":"1:108","type":"room","code":"108","title":"Аудитория","x":155,"y":156,"note":"","kind":"room","source":"","group":null},{"id":"1:107а","type":"room","code":"107а","title":"Аудитория","x":159,"y":264,"note":"","kind":"room","source":"","group":null},{"id":"1:107","type":"room","code":"107","title":"Аудитория","x":155,"y":322,"note":"","kind":"room","source":"","group":null},{"id":"1:112","type":"room","code":"112","title":"Аудитория","x":932,"y":135,"note":"","kind":"room","source":"","group":null},{"id":"1:113","type":"room","code":"113","title":"Аудитория","x":932,"y":169,"note":"","kind":"room","source":"","group":null},{"id":"1:115а","type":"room","code":"115а","title":"Аудитория","x":936,"y":290,"note":"","kind":"room","source":"","group":null},{"id":"1:115","type":"room","code":"115","title":"Аудитория","x":932,"y":405,"note":"","kind":"room","source":"","group":null},{"id":"1:117","type":"room","code":"117","title":"Аудитория","x":932,"y":539,"note":"","kind":"room","source":"","group":null},{"id":"1:118","type":"room","code":"118","title":"Аудитория","x":932,"y":565,"note":"","kind":"room","source":"","group":null},{"id":"1:111","type":"room","code":"111","title":"Аудитория","x":853,"y":105,"note":"","kind":"room","source":"","group":null},{"id":"1:114б","type":"room","code":"114б","title":"Аудитория","x":849,"y":169,"note":"","kind":"room","source":"","group":null},{"id":"1:114","type":"room","code":"114","title":"Аудитория","x":853,"y":212,"note":"","kind":"room","source":"","group":null},{"id":"1:114а","type":"room","code":"114а","title":"Аудитория","x":849,"y":290,"note":"","kind":"room","source":"","group":null},{"id":"1:stair:fl","type":"stair","key":"fl","title":"Лестница","x":115,"y":70},{"id":"1:stair:fr","type":"stair","key":"fr","title":"Лестница","x":893,"y":70},{"id":"1:label:hall","type":"label","title":"Входной холл","x":510,"y":550},{"id":"1:label:entry","type":"label","title":"ГЛАВНЫЙ ВХОД","x":485,"y":665},{"id":"1:manual:mxf2yyu7tb5bdo","type":"stair","title":"Лестница","x":843,"y":473},{"id":"1:manual:mxf3cxelq2ini6","type":"room","title":"Азбука печати","x":220,"y":590,"code":"А.П","kind":"room","note":""},{"id":"1:manual:mxf5ct9icvrxfm","type":"stair","title":"Лестница","x":165,"y":473}]},{"floor":2,"name":"2 этаж","items":[{"id":"2:outline","type":"outline","title":"Контур корпуса","rings":[[[35,30],[977,30],[977,625],[35,625]],[[200,131],[808,131],[808,525],[200,525]]]},{"id":"2:passages","type":"passages","title":"Проходы","rings":[[[915,85],[915,570],[95,570],[95,570],[42,570],[42,534.7809286718334],[93,534.7809286718334],[93,534.7809286718334],[93,85]],[[138,122],[138,485],[192,485],[192,533],[816,533],[816,485],[870,485],[870,122]]]},{"id":"2:212-1","type":"room","code":"212-1","title":"Кафедра истории, археологии и краеведения","x":165,"y":74,"note":"","kind":"important","source":"https://gi.vlsu.ru/index.php?L=772&id=64","group":null},{"id":"2:212-2","type":"room","code":"212-2","title":"Аудитория","x":215,"y":74,"note":"","kind":"room","source":"","group":null},{"id":"2:213","type":"room","code":"213","title":"Учебная аудитория","x":365,"y":74,"note":"","kind":"room","source":"https://gi.vlsu.ru/index.php?L=580&id=62","group":null},{"id":"2:214","type":"room","code":"214","title":"Аудитория","x":415,"y":74,"note":"","kind":"room","source":"","group":null},{"id":"2:215","type":"room","code":"215","title":"Аудитория","x":455,"y":74,"note":"","kind":"room","source":"","group":null},{"id":"2:216а","type":"room","code":"216а","title":"Мультимедийная аудитория","x":520,"y":74,"note":"","kind":"room","source":"https://gi.vlsu.ru/index.php?L=166&id=63","group":null},{"id":"2:216б","type":"room","code":"216б","title":"Аудитория","x":625,"y":74,"note":"","kind":"room","source":"","group":null},{"id":"2:217","type":"room","code":"217","title":"Компьютерный класс","x":745,"y":74,"note":"","kind":"computer","source":"https://gi.vlsu.ru/index.php?L=166&id=63","group":null},{"id":"2:218","type":"room","code":"218","title":"Аудитория","x":795,"y":74,"note":"","kind":"room","source":"","group":null},{"id":"2:219","type":"room","code":"219","title":"Аудитория","x":840,"y":74,"note":"","kind":"room","source":"","group":null},{"id":"2:240","type":"room","code":"240","title":"Аудитория","x":70,"y":580,"note":"","kind":"room","source":"","group":null},{"id":"2:239","type":"room","code":"239","title":"Аудитория","x":125,"y":580,"note":"","kind":"room","source":"","group":null},{"id":"2:238","type":"room","code":"238","title":"Аудитория","x":170,"y":580,"note":"","kind":"room","source":"","group":null},{"id":"2:237","type":"room","code":"237","title":"Аудитория","x":240,"y":580,"note":"","kind":"room","source":"","group":null},{"id":"2:236а","type":"room","code":"236а","title":"Аудитория","x":300,"y":580,"note":"","kind":"room","source":"","group":null},{"id":"2:236","type":"room","code":"236","title":"Аудитория","x":355,"y":580,"note":"","kind":"room","source":"","group":null},{"id":"2:235","type":"room","code":"235","title":"Аудитория","x":410,"y":580,"note":"","kind":"room","source":"","group":null},{"id":"2:234","type":"room","code":"234","title":"Аудитория","x":490,"y":580,"note":"","kind":"room","source":"","group":null},{"id":"2:233","type":"room","code":"233","title":"Аудитория","x":565,"y":580,"note":"","kind":"room","source":"","group":null},{"id":"2:232","type":"room","code":"232","title":"Аудитория","x":635,"y":580,"note":"","kind":"room","source":"","group":null},{"id":"2:231","type":"room","code":"231","title":"Аудитория","x":690,"y":580,"note":"","kind":"room","source":"","group":null},{"id":"2:230","type":"room","code":"230","title":"Аудитория","x":745,"y":580,"note":"Есть в тетради, не разобран в аудио.","kind":"room","source":"","group":null},{"id":"2:229","type":"room","code":"229","title":"Аудитория","x":795,"y":580,"note":"В конце ближнего коридора перед лестницей; положение по ряду.","kind":"room","source":"","group":null},{"id":"2:211","type":"room","code":"211","title":"Аудитория","x":76,"y":100,"note":"","kind":"room","source":"","group":null},{"id":"2:209","type":"room","code":"209","title":"Аудитория","x":76,"y":222,"note":"","kind":"room","source":"","group":null},{"id":"2:206","type":"room","code":"206","title":"Аудитория","x":76,"y":290,"note":"","kind":"room","source":"","group":null},{"id":"2:204","type":"room","code":"204","title":"Аудитория","x":76,"y":335,"note":"","kind":"room","source":"","group":null},{"id":"2:202","type":"room","code":"202","title":"Аудитория","x":76,"y":390,"note":"","kind":"room","source":"","group":null},{"id":"2:201","type":"room","code":"201","title":"Аудитория","x":76,"y":515,"note":"","kind":"room","source":"","group":null},{"id":"2:столовая","type":"room","code":"Столовая","title":"Столовая","x":174,"y":222,"note":"","kind":"food","source":"https://www.vlsu.ru/sveden/catering","group":null},{"id":"2:220","type":"room","code":"220","title":"Аудитория","x":932,"y":140,"note":"","kind":"room","source":"","group":null},{"id":"2:222","type":"room","code":"222","title":"Аудитория","x":932,"y":170,"note":"","kind":"room","source":"","group":null},{"id":"2:224","type":"room","code":"224","title":"Аудитория","x":932,"y":220,"note":"","kind":"room","source":"","group":null},{"id":"2:224а","type":"room","code":"224а","title":"Аудитория","x":936,"y":295,"note":"","kind":"room","source":"","group":null},{"id":"2:225а","type":"room","code":"225а","title":"Аудитория","x":936,"y":330,"note":"","kind":"room","source":"","group":null},{"id":"2:225","type":"room","code":"225","title":"Аудитория","x":932,"y":405,"note":"","kind":"room","source":"","group":null},{"id":"2:227","type":"room","code":"227","title":"Аудитория","x":932,"y":555,"note":"","kind":"room","source":"","group":null},{"id":"2:221","type":"room","code":"221","title":"Аудитория","x":853,"y":140,"note":"","kind":"room","source":"","group":null},{"id":"2:223а","type":"room","code":"223а","title":"Аудитория","x":850,"y":220,"note":"","kind":"room","source":"","group":null},{"id":"2:223","type":"room","code":"223","title":"Аудитория","x":853,"y":295,"note":"","kind":"room","source":"","group":null},{"id":"2:226","type":"room","code":"226","title":"Аудитория","x":853,"y":375,"note":"","kind":"room","source":"","group":null},{"id":"2:228","type":"room","code":"228","title":"Аудитория","x":890,"y":580,"note":"У правого ближнего поворота; точная дверь не подтверждена.","kind":"room","source":"","group":null},{"id":"2:stair:nl","type":"stair","key":"nl","title":"Лестница","x":165,"y":473},{"id":"2:stair:nr","type":"stair","key":"nr","title":"Лестница","x":843,"y":473},{"id":"2:stair:fl","type":"stair","key":"fl","title":"Лестница","x":115,"y":70},{"id":"2:stair:fr","type":"stair","key":"fr","title":"Лестница","x":893,"y":70},{"id":"2:label:yard","type":"label","title":"Внутренний двор","x":505.974,"y":349.5},{"id":"2:label:far","type":"label","title":"Дальний коридор","x":505.974,"y":100},{"id":"2:label:near","type":"label","title":"Ближний коридор","x":505.974,"y":552.655},{"id":"2:label:entry","type":"label","title":"СТОРОНА ГЛАВНОГО ВХОДА","x":505.974,"y":650}]},{"floor":3,"name":"3 этаж","items":[{"id":"3:outline","type":"outline","title":"Контур корпуса","rings":[[[35,30],[977,30],[977,625],[35,625]],[[200,131],[808,131],[808,525],[200,525]]]},{"id":"3:passages","type":"passages","title":"Проходы","rings":[[[915,85],[915,570],[93,570],[93,85]],[[138,122],[138,485],[192,485],[192,533],[816,533],[816,485],[870,485],[870,122]]]},{"id":"3:308а","type":"room","code":"308а","title":"Аудитория","x":180,"y":74,"note":"","kind":"room","source":"","group":null},{"id":"3:308-2","type":"room","code":"308-2","title":"Аудитория","x":340,"y":74,"note":"","kind":"room","source":"","group":null},{"id":"3:310","type":"room","code":"310","title":"Аудитория","x":440,"y":74,"note":"","kind":"room","source":"","group":null},{"id":"3:311","type":"room","code":"311","title":"Аудитория","x":540,"y":74,"note":"","kind":"room","source":"","group":null},{"id":"3:312","type":"room","code":"312","title":"Аудитория","x":595,"y":74,"note":"","kind":"room","source":"","group":null},{"id":"3:313","type":"room","code":"313","title":"Аудитория","x":650,"y":74,"note":"","kind":"room","source":"","group":null},{"id":"3:314а","type":"room","code":"314а","title":"Аудитория","x":700,"y":74,"note":"","kind":"room","source":"","group":null},{"id":"3:314","type":"room","code":"314","title":"Аудитория","x":780,"y":74,"note":"","kind":"room","source":"","group":null},{"id":"3:315","type":"room","code":"315","title":"Аудитория","x":840,"y":74,"note":"","kind":"room","source":"","group":null},{"id":"3:334","type":"room","code":"334","title":"Аудитория","x":160,"y":580,"note":"","kind":"room","source":"","group":null},{"id":"3:333","type":"room","code":"333","title":"Аудитория","x":215,"y":580,"note":"","kind":"room","source":"","group":null},{"id":"3:332б","type":"room","code":"332б","title":"Аудитория","x":270,"y":580,"note":"","kind":"room","source":"","group":null},{"id":"3:332а","type":"room","code":"332а","title":"Аудитория","x":335,"y":580,"note":"","kind":"room","source":"","group":null},{"id":"3:331","type":"room","code":"331","title":"Аудитория","x":400,"y":580,"note":"","kind":"room","source":"","group":null},{"id":"3:330","type":"room","code":"330","title":"Аудитория","x":480,"y":580,"note":"","kind":"room","source":"","group":null},{"id":"3:329","type":"room","code":"329","title":"Аудитория","x":545,"y":580,"note":"","kind":"room","source":"","group":null},{"id":"3:328","type":"room","code":"328","title":"Аудитория","x":645,"y":580,"note":"","kind":"room","source":"","group":null},{"id":"3:327","type":"room","code":"327","title":"Аудитория","x":695,"y":580,"note":"","kind":"room","source":"","group":null},{"id":"3:326","type":"room","code":"326","title":"Аудитория","x":745,"y":580,"note":"","kind":"room","source":"","group":null},{"id":"3:325","type":"room","code":"325","title":"Аудитория","x":795,"y":580,"note":"","kind":"room","source":"","group":null},{"id":"3:324","type":"room","code":"324","title":"Аудитория","x":890,"y":580,"note":"","kind":"room","source":"","group":null},{"id":"3:306","type":"room","code":"306","title":"Аудитория","x":76,"y":195,"note":"","kind":"room","source":"","group":null},{"id":"3:304","type":"room","code":"304","title":"Аудитория","x":76,"y":230,"note":"","kind":"room","source":"","group":null},{"id":"3:302б","type":"room","code":"302б","title":"Аудитория","x":72,"y":320,"note":"","kind":"room","source":"","group":null},{"id":"3:302а","type":"room","code":"302а","title":"Аудитория","x":72,"y":410,"note":"","kind":"room","source":"","group":null},{"id":"3:301","type":"room","code":"301","title":"Аудитория","x":76,"y":525,"note":"","kind":"room","source":"","group":null},{"id":"3:307","type":"room","code":"307","title":"Аудитория","x":155,"y":139,"note":"","kind":"room","source":"","group":null},{"id":"3:305б","type":"room","code":"305б","title":"Аудитория","x":159,"y":195,"note":"","kind":"room","source":"","group":null},{"id":"3:305а","type":"room","code":"305а","title":"Аудитория","x":159,"y":295,"note":"","kind":"room","source":"","group":null},{"id":"3:316","type":"room","code":"316","title":"Аудитория","x":932,"y":140,"note":"","kind":"room","source":"","group":null},{"id":"3:318","type":"room","code":"318","title":"Аудитория","x":932,"y":225,"note":"","kind":"room","source":"","group":null},{"id":"3:321","type":"room","code":"321","title":"Аудитория","x":932,"y":325,"note":"","kind":"room","source":"","group":null},{"id":"3:322","type":"room","code":"322","title":"Аудитория","x":932,"y":405,"note":"","kind":"room","source":"","group":null},{"id":"3:323","type":"room","code":"323","title":"Аудитория","x":932,"y":553,"note":"","kind":"room","source":"","group":null},{"id":"3:317","type":"room","code":"317","title":"Аудитория","x":853,"y":140,"note":"","kind":"room","source":"","group":null},{"id":"3:319","type":"room","code":"319","title":"Аудитория","x":853,"y":285,"note":"","kind":"room","source":"","group":null},{"id":"3:stair:nl","type":"stair","key":"nl","title":"Лестница","x":165,"y":473},{"id":"3:stair:nr","type":"stair","key":"nr","title":"Лестница","x":843,"y":473},{"id":"3:stair:fl","type":"stair","key":"fl","title":"Лестница","x":115,"y":70},{"id":"3:stair:fr","type":"stair","key":"fr","title":"Лестница","x":893,"y":70},{"id":"3:label:yard","type":"label","title":"Внутренний двор","x":505.974,"y":349.5},{"id":"3:label:far","type":"label","title":"Дальний коридор","x":505.974,"y":100},{"id":"3:label:near","type":"label","title":"Ближний коридор","x":505.974,"y":552.655},{"id":"3:label:entry","type":"label","title":"СТОРОНА ГЛАВНОГО ВХОДА","x":505.974,"y":650}]},{"floor":4,"name":"4 этаж","items":[{"id":"4:outline","type":"outline","title":"Контур корпуса","rings":[[[35,30],[977,30],[977,625],[35,625]],[[200,131],[808,131],[808,525],[200,525]]]},{"id":"4:passages","type":"passages","title":"Проходы","rings":[[[915,85],[915,570],[93,570],[93,85]],[[138,122],[138,485],[192,485],[192,533],[816,533],[816,485],[870,485],[870,122]]]},{"id":"4:410а","type":"room","code":"410а","title":"Аудитория","x":165,"y":74,"note":"","kind":"room","source":"","group":null},{"id":"4:410","type":"room","code":"410","title":"Аудитория","x":235,"y":74,"note":"","kind":"room","source":"","group":null},{"id":"4:411","type":"room","code":"411","title":"Аудитория","x":320,"y":74,"note":"","kind":"room","source":"","group":null},{"id":"4:412-2","type":"room","code":"412","title":"Аудитория","x":450,"y":74,"note":"В тетради 412-2, в речи 412. Это одна метка, а не два кабинета.","kind":"room","source":"","group":null},{"id":"4:413","type":"room","code":"413","title":"Аудитория","x":580,"y":74,"note":"","kind":"room","source":"","group":null},{"id":"4:414","type":"room","code":"414","title":"Аудитория","x":630,"y":74,"note":"","kind":"room","source":"","group":null},{"id":"4:415а","type":"room","code":"415а","title":"Аудитория","x":745,"y":74,"note":"","kind":"room","source":"","group":null},{"id":"4:415","type":"room","code":"415","title":"Аудитория","x":840,"y":74,"note":"","kind":"room","source":"","group":null},{"id":"4:409","type":"room","code":"409","title":"Аудитория","x":165,"y":133,"note":"","kind":"room","source":"","group":null},{"id":"4:416б","type":"room","code":"416б","title":"Аудитория","x":840,"y":133,"note":"","kind":"room","source":"","group":null},{"id":"4:428а","type":"room","code":"428а","title":"ИИТЭ (аудитория 428а)","x":120,"y":580,"note":"","kind":"important","source":"https://www.vlsu.ru/university/structure/educational/institut-informacionnykh-tekhnologii-i-ehlektroniki","group":null},{"id":"4:428","type":"room","code":"428","title":"Аудитория","x":235,"y":580,"note":"","kind":"room","source":"","group":null},{"id":"4:427б","type":"room","code":"427б","title":"Аудитория","x":283,"y":580,"note":"","kind":"room","source":"","group":null},{"id":"4:427а","type":"room","code":"427а","title":"Лаборатория сетевых технологий ИЗИ","x":422,"y":580,"note":"","kind":"computer","source":"https://izi.vlsu.ru/index.php?id=73","group":null},{"id":"4:426","type":"room","code":"426","title":"Аудитория","x":485,"y":580,"note":"","kind":"room","source":"","group":null},{"id":"4:425","type":"room","code":"425","title":"Аудитория","x":670,"y":580,"note":"","kind":"room","source":"","group":null},{"id":"4:424б","type":"room","code":"424б","title":"Аудитория","x":740,"y":580,"note":"","kind":"room","source":"","group":null},{"id":"4:424а","type":"room","code":"424а","title":"Аудитория","x":790,"y":580,"note":"","kind":"room","source":"","group":null},{"id":"4:424","type":"room","code":"424","title":"Аудитория","x":890,"y":580,"note":"","kind":"room","source":"","group":null},{"id":"4:408","type":"room","code":"408","title":"Лекционная аудитория ИЗИ","x":76,"y":105,"note":"","kind":"room","source":"https://izi.vlsu.ru/index.php?id=73","group":null},{"id":"4:406а","type":"room","code":"406а","title":"Аудитория","x":72,"y":158,"note":"","kind":"room","source":"","group":null},{"id":"4:406","type":"room","code":"406","title":"Аудитория","x":76,"y":193,"note":"","kind":"room","source":"","group":null},{"id":"4:404-2","type":"room","code":"404","title":"Аудитория","x":76,"y":265,"note":"","kind":"room","source":"","group":null},{"id":"4:404а","type":"room","code":"404а","title":"Аудитория","x":72,"y":405,"note":"","kind":"room","source":"","group":null},{"id":"4:402","type":"room","code":"402","title":"Дирекция ИИТЭ","x":76,"y":500,"note":"","kind":"important","source":"https://www.vlsu.ru/university/structure/educational/institut-informacionnykh-tekhnologii-i-ehlektroniki","group":null},{"id":"4:401","type":"room","code":"401","title":"Аудитория","x":76,"y":550,"note":"","kind":"room","source":"","group":null},{"id":"4:407","type":"room","code":"407","title":"Аудитория","x":155,"y":193,"note":"","kind":"room","source":"","group":null},{"id":"4:405","type":"room","code":"405","title":"Аудитория","x":155,"y":300,"note":"","kind":"room","source":"","group":null},{"id":"4:403","type":"room","code":"403","title":"Аудитория","x":155,"y":375,"note":"","kind":"room","source":"","group":null},{"id":"4:416-2","type":"room","code":"416","title":"Аудитория","x":932,"y":100,"note":"В тетради 416-2, в речи 416. Не путать с 416б.","kind":"room","source":"","group":null},{"id":"4:418","type":"room","code":"418","title":"Аудитория","x":932,"y":270,"note":"","kind":"room","source":"","group":null},{"id":"4:420","type":"room","code":"420","title":"Аудитория","x":932,"y":325,"note":"","kind":"room","source":"","group":null},{"id":"4:421","type":"room","code":"421","title":"Аудитория","x":932,"y":405,"note":"","kind":"room","source":"","group":null},{"id":"4:422","type":"room","code":"422","title":"Аудитория","x":932,"y":505,"note":"","kind":"room","source":"","group":null},{"id":"4:423","type":"room","code":"423","title":"Аудитория","x":932,"y":550,"note":"","kind":"room","source":"","group":null},{"id":"4:417б","type":"room","code":"417б","title":"Аудитория","x":849,"y":181,"note":"","kind":"room","source":"","group":null},{"id":"4:417а","type":"room","code":"417а","title":"Аудитория","x":849,"y":220,"note":"","kind":"room","source":"","group":null},{"id":"4:417","type":"room","code":"417","title":"Аудитория","x":853,"y":270,"note":"","kind":"room","source":"","group":null},{"id":"4:419","type":"room","code":"419","title":"Аудитория","x":853,"y":295,"note":"","kind":"room","source":"","group":null},{"id":"4:419а","type":"room","code":"419а","title":"Аудитория","x":850,"y":370,"note":"","kind":"room","source":"","group":null},{"id":"4:stair:nl","type":"stair","key":"nl","title":"Лестница","x":165,"y":473},{"id":"4:stair:nr","type":"stair","key":"nr","title":"Лестница","x":843,"y":473},{"id":"4:stair:fl","type":"stair","key":"fl","title":"Лестница","x":115,"y":70},{"id":"4:stair:fr","type":"stair","key":"fr","title":"Лестница","x":893,"y":70},{"id":"4:label:yard","type":"label","title":"Внутренний двор","x":505.974,"y":349.5},{"id":"4:label:far","type":"label","title":"Дальний коридор","x":505.974,"y":100},{"id":"4:label:near","type":"label","title":"Ближний коридор","x":505.974,"y":552.655},{"id":"4:label:entry","type":"label","title":"СТОРОНА ГЛАВНОГО ВХОДА","x":505.974,"y":650}]},{"floor":5,"name":"5 этаж","items":[{"id":"5:outline","type":"outline","title":"Контур корпуса","rings":[[[35,30],[977,30],[977,532.68],[977,532.68],[977,625],[35,625]],[[200,131],[808,131],[808,525],[200,525]]]},{"id":"5:passages","type":"passages","title":"Проходы","rings":[[[915,85],[915,534.966],[915,570],[915,570],[915,595],[891.9846635387021,595],[891.9846635387021,570],[891.9846635387021,570],[93,570],[93,85]],[[138,122],[138,485],[192,485],[192,533],[816,533],[816,485],[870,485],[870,122]]]},{"id":"5:509","type":"room","code":"509","title":"Аудитория","x":165,"y":75,"note":"","kind":"room","source":"","group":null},{"id":"5:509а","type":"room","code":"509а","title":"Аудитория","x":225,"y":75,"note":"","kind":"room","source":"","group":null},{"id":"5:509б","type":"room","code":"509б","title":"Аудитория","x":265,"y":75,"note":"","kind":"room","source":"","group":null},{"id":"5:510","type":"room","code":"510","title":"Аудитория","x":335,"y":75,"note":"","kind":"room","source":"","group":null},{"id":"5:511в","type":"room","code":"511а,б,в","title":"Библиотека 511в","x":480,"y":75,"note":"Метка общего прохода: отдельная дверь на схеме не показана.","kind":"important","source":"","group":"511"},{"id":"5:512а","type":"room","code":"512а,б,в","title":"Аудитория","x":600,"y":75,"note":"Метка общего прохода: отдельная дверь на схеме не показана.","kind":"room","source":"","group":"512"},{"id":"5:513в","type":"room","code":"513а,б,в","title":"Аудитория","x":700,"y":75,"note":"Метка общего прохода: отдельная дверь на схеме не показана.","kind":"room","source":"","group":"513"},{"id":"5:514","type":"room","code":"514","title":"Аудитория","x":760,"y":75,"note":"","kind":"room","source":"","group":null},{"id":"5:514а","type":"room","code":"514а","title":"Компьютерный класс","x":845,"y":75,"note":"","kind":"computer","source":"","group":null},{"id":"5:508","type":"room","code":"508","title":"Аудитория","x":165,"y":133,"note":"","kind":"room","source":"","group":null},{"id":"5:527","type":"room","code":"527","title":"Кафедра строительных конструкций ИАСЭ","x":120,"y":580,"note":"","kind":"important","source":"https://asf.vlsu.ru/page4.html","group":null},{"id":"5:526","type":"room","code":"526","title":"Аудитория","x":230,"y":580,"note":"","kind":"room","source":"","group":null},{"id":"5:525б","type":"room","code":"525б","title":"Аудитория","x":280,"y":580,"note":"","kind":"room","source":"","group":null},{"id":"5:525а","type":"room","code":"525а","title":"Аудитория","x":375,"y":580,"note":"Номер из тетради; в звуке в этом месте номер распознан неоднозначно.","kind":"room","source":"","group":null},{"id":"5:525","type":"room","code":"525","title":"Аудитория","x":430,"y":580,"note":"","kind":"room","source":"","group":null},{"id":"5:524","type":"room","code":"524","title":"Аудитория","x":475,"y":580,"note":"","kind":"room","source":"","group":null},{"id":"5:523","type":"room","code":"523","title":"Аудитория","x":610,"y":580,"note":"","kind":"room","source":"","group":null},{"id":"5:523а","type":"room","code":"523а","title":"Аудитория","x":715,"y":580,"note":"","kind":"room","source":"","group":null},{"id":"5:522б","type":"room","code":"522б","title":"Аудитория","x":780,"y":580,"note":"","kind":"room","source":"","group":null},{"id":"5:506","type":"room","code":"506","title":"Аудитория","x":76.45,"y":105,"note":"","kind":"room","source":"","group":null},{"id":"5:506-а","type":"room","code":"506а","title":"Аудитория","x":72.6,"y":170,"note":"Написание из тетради; при поиске принимается 506а.","kind":"room","source":"","group":null},{"id":"5:504а","type":"room","code":"504а","title":"Аудитория","x":72.6,"y":200,"note":"","kind":"room","source":"","group":null},{"id":"5:504","type":"room","code":"504","title":"Аудитория","x":76.45,"y":305,"note":"","kind":"room","source":"","group":null},{"id":"5:502","type":"room","code":"502","title":"Аудитория","x":76.45,"y":344,"note":"","kind":"room","source":"","group":null},{"id":"5:502а","type":"room","code":"502а","title":"Аудитория","x":72.6,"y":415,"note":"","kind":"room","source":"","group":null},{"id":"5:501","type":"room","code":"501","title":"Аудитория","x":76.45,"y":515,"note":"","kind":"room","source":"","group":null},{"id":"5:507","type":"room","code":"507","title":"Кафедра строительных конструкций ИАСЭ","x":154.55,"y":250,"note":"","kind":"important","source":"https://asf.vlsu.ru/page4.html","group":null},{"id":"5:505","type":"room","code":"505","title":"Аудитория","x":154.55,"y":305,"note":"","kind":"room","source":"","group":null},{"id":"5:503","type":"room","code":"503","title":"Аудитория","x":154.55,"y":380,"note":"","kind":"room","source":"","group":null},{"id":"5:515","type":"room","code":"515","title":"Аудитория","x":931.55,"y":164,"note":"","kind":"room","source":"","group":null},{"id":"5:515а","type":"room","code":"515а","title":"Аудитория","x":935.4,"y":193,"note":"","kind":"room","source":"","group":null},{"id":"5:517а","type":"room","code":"517а","title":"Аудитория","x":935.4,"y":230,"note":"","kind":"room","source":"","group":null},{"id":"5:517б","type":"room","code":"517б","title":"Аудитория","x":935.4,"y":295,"note":"","kind":"room","source":"","group":null},{"id":"5:520","type":"room","code":"520","title":"Аудитория","x":931.55,"y":331,"note":"","kind":"room","source":"","group":null},{"id":"5:520а","type":"room","code":"520а","title":"Аудитория","x":935,"y":405,"note":"","kind":"room","source":"","group":null},{"id":"5:521","type":"room","code":"521","title":"Аудитория","x":932,"y":500,"note":"","kind":"room","source":"","group":null},{"id":"5:516","type":"room","code":"516","title":"Аудитория","x":853.45,"y":140,"note":"","kind":"room","source":"","group":null},{"id":"5:516а","type":"room","code":"516а","title":"Аудитория","x":849.6,"y":230,"note":"","kind":"room","source":"","group":null},{"id":"5:518","type":"room","code":"518","title":"Аудитория","x":853.45,"y":265,"note":"","kind":"room","source":"","group":null},{"id":"5:519а","type":"room","code":"519а,б","title":"Аудитория","x":841.9,"y":355,"note":"","kind":"room","source":"","group":null},{"id":"5:522а","type":"room","code":"522а","title":"Аудитория","x":871,"y":585,"note":"","kind":"room","source":"","group":null},{"id":"5:522в","type":"room","code":"522в","title":"Аудитория","x":936,"y":585,"note":"Ответвление видно, но буква на двери не подтверждена; ориентир по тетради.","kind":"room","source":"","group":null},{"id":"5:522","type":"room","code":"522","title":"Аудитория","x":905,"y":605,"note":"","kind":"room","source":"","group":null},{"id":"5:stair:nl","type":"stair","key":"nl","title":"Лестница","x":165,"y":473},{"id":"5:stair:nr","type":"stair","key":"nr","title":"Лестница","x":843,"y":473},{"id":"5:stair:fl","type":"stair","key":"fl","title":"Лестница","x":115,"y":70},{"id":"5:stair:fr","type":"stair","key":"fr","title":"Лестница","x":893,"y":70},{"id":"5:label:yard","type":"label","title":"Внутренний двор","x":505.974,"y":349.5},{"id":"5:label:far","type":"label","title":"Дальний коридор","x":505.974,"y":100},{"id":"5:label:near","type":"label","title":"Ближний коридор","x":505.974,"y":552.655},{"id":"5:label:entry","type":"label","title":"СТОРОНА ГЛАВНОГО ВХОДА","x":505.974,"y":650}]}]}</script>
+<script>
+'use strict';
+const byId = id => document.getElementById(id);
+const project = JSON.parse(byId('data').textContent);
+const map = byId('map');
+const drawing = byId('drawing');
+const query = byId('query');
+const results = byId('results');
+const index = project.floors.flatMap(floor => floor.items.filter(item => item.type === 'room').map(item => ({floor,item})));
+let floor = project.floors[0];
+let active = null;
+let focusedFromSearch = false;
+let camera;
+let fitted;
+const pointers = new Map();
+let moved = false;
+let suppressClick = false;
+byId('address').textContent = project.address;
+
+function svg(tag, attributes = {}, label = '') {
+  const node = document.createElementNS(map.namespaceURI,tag);
+  for (const [key,value] of Object.entries(attributes)) node.setAttribute(key,value);
+  node.textContent = label;
+  return node;
+}
+
+function setTheme(theme) {
+  document.documentElement.dataset.theme = theme;
+  byId('theme').textContent = theme === 'dark' ? 'Светлая тема' : 'Тёмная тема';
+}
+let savedTheme;
+try { savedTheme = localStorage.getItem('korpus2-map-theme'); } catch {}
+setTheme(savedTheme || 'dark');
+byId('theme').onclick = () => {
+  const theme = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+  setTheme(theme);
+  try { localStorage.setItem('korpus2-map-theme',theme); } catch {}
+};
+
+function path(rings,closed) {
+  return rings.map(ring => 'M' + ring.map(point => point.join(' ')).join('L') + (closed ? 'Z' : '')).join(' ');
+}
+
+function crossings(rings,axis,along) {
+  const across = 1-axis;
+  const hits = [];
+  for (const ring of rings) for (let i = 0; i < ring.length; i++) {
+    const a = ring[i];
+    const b = ring[(i+1)%ring.length];
+    if ((a[along.axis] > along.value) === (b[along.axis] > along.value)) continue;
+    const fraction = (along.value-a[across])/(b[across]-a[across]);
+    hits.push(a[axis]+(b[axis]-a[axis])*fraction);
+  }
+  return hits.sort((a,b) => a-b);
+}
+
+function roomBand(item,boundary,halls) {
+  const point = [item.x,item.y];
+  const options = [];
+  for (const axis of [0,1]) {
+    const along = {axis:1-axis,value:point[1-axis]};
+    const center = point[axis];
+    const outline = crossings(boundary,axis,along);
+    const passages = crossings(halls,axis,along);
+    const index = outline.findIndex(value => value > center);
+    if (index < 0 || index % 2 === 0 || passages.filter(value => value < center).length % 2) continue;
+    const left = Math.max(outline[index-1],...passages.filter(value => value <= center));
+    const right = Math.min(outline[index],...passages.filter(value => value >= center));
+    for (const [hall,wall] of [[left,right],[right,left]]) {
+      if (!passages.includes(hall) || hall === wall || Math.abs(hall-center) > 85) continue;
+      const gap = Math.abs(hall-center);
+      const exterior = Math.abs(wall-outline[index-1]) < .01 || Math.abs(wall-outline[index]) < .01;
+      const score = gap + (exterior ? 0 : 20) + Math.max(0,Math.abs(wall-hall)-115)*.8;
+      options.push({item,axis,center:along.value,from:Math.min(hall,wall),to:Math.max(hall,wall),score});
+    }
+  }
+  return options.sort((a,b) => a.score-b.score)[0];
+}
+
+function drawRoomZones(rooms,outlines,halls) {
+  const boundary = outlines.flatMap(item => item.rings);
+  const bands = rooms.map(item => roomBand(item,boundary,halls)).filter(Boolean);
+  const room522a = rooms.find(item => item.id === '5:522а');
+  const sharedEdge = room522a && doorsFor(room522a,halls).find(door => door.axis === 0)?.wall;
+  const clip = svg('clipPath',{id:'building-clip'});
+  const layer = svg('g',{'clip-path':'url(#building-clip)'});
+  const zones = new Map();
+  for (const item of outlines) clip.append(svg('path',{d:path(item.rings,true),'clip-rule':'evenodd'}));
+  for (const band of bands) {
+    const {item,axis,center,from,to} = band;
+    let min = center-16;
+    let max = center+16;
+    for (const other of bands) {
+      if (band === other || axis !== other.axis || Math.min(to,other.to)-Math.max(from,other.from) < 8) continue;
+      const middle = (center+other.center)/2;
+      if (other.center < center) min = Math.max(min,middle+.3);
+      if (other.center > center) max = Math.min(max,middle-.3);
+    }
+    if (sharedEdge !== undefined && axis === 1) {
+      if (item === room522a) max = sharedEdge;
+      if (item.id === '5:522') min = sharedEdge;
+    }
+    if (max-min < 9) continue;
+    const depth = to-from;
+    const zone = svg('g',{class:`room-zone ${item.kind !== 'room' ? 'feature' : ''} ${item === active ? 'active' : ''}`});
+    zone.append(svg('rect',{
+      x:axis === 0 ? from-1 : min,y:axis === 0 ? min : from-1,
+      width:axis === 0 ? depth+2 : max-min,height:axis === 0 ? max-min : depth+2
+    }));
+    const edges = axis === 0
+      ? `M${from} ${min}H${to}M${from} ${max}H${to}`
+      : `M${min} ${from}V${to}M${max} ${from}V${to}`;
+    zone.append(svg('path',{class:'selection-edges',d:edges}));
+    const middle = (from+to)/2;
+    zones.set(item,{zone,x:axis === 0 ? middle : item.x,y:axis === 0 ? item.y : middle});
+    layer.append(zone);
+  }
+  drawing.append(clip,layer);
+  return zones;
+}
+
+function doorsFor(item,walls) {
+  // Match the footprint used by the original editor, before expanding the room.
+  const width = Math.min(245,Math.max(33,(item.code || 'Без номера').length*7.7+10));
+  const half = [width/2,10];
+  const center = [item.x,item.y];
+  const contacts = new Map();
+  for (const ring of walls) for (let i = 0; i < ring.length; i++) {
+    const a = ring[i];
+    const b = ring[(i+1)%ring.length];
+    for (const axis of [0,1]) {
+      const along = 1-axis;
+      const wall = a[axis];
+      if (wall !== b[axis] || Math.abs(Math.abs(wall-center[axis])-half[axis]) > 1.1) continue;
+      const from = Math.max(Math.min(a[along],b[along]),center[along]-half[along]);
+      const to = Math.min(Math.max(a[along],b[along]),center[along]+half[along]);
+      if (to <= from) continue;
+      const key = axis + ':' + wall;
+      const contact = contacts.get(key);
+      if (contact) contact.spans.push([from,to]);
+      else contacts.set(key,{axis,wall,spans:[[from,to]]});
+    }
+  }
+  return [...contacts.values()].flatMap(({axis,wall,spans}) => {
+    const merged = [];
+    for (const span of spans.sort((a,b) => a[0]-b[0])) {
+      const last = merged.at(-1);
+      if (last && span[0] <= last[1]) last[1] = Math.max(last[1],span[1]);
+      else merged.push([...span]);
+    }
+    return merged.filter(([from,to]) => to-from >= 5).map(([from,to]) => {
+      const length = Math.min(12,to-from);
+      const middle = Math.max(from+length/2,Math.min(center[1-axis],to-length/2));
+      return {axis,wall,from:middle-length/2,to:middle+length/2};
+    });
+  });
+}
+
+function drawDoors(rooms,walls) {
+  const layer = svg('g',{'aria-hidden':'true'});
+  for (const room of rooms) {
+    const openings = doorsFor(room,walls);
+    if (openings.length !== 1) continue;
+    const {axis,wall,from,to} = openings[0];
+    const d = axis === 0 ? `M${wall} ${from}V${to}` : `M${from} ${wall}H${to}`;
+    layer.append(svg('path',{class:'door-opening',d,'data-room':room.id}));
+  }
+  drawing.append(layer);
+}
+
+function draw() {
+  drawing.replaceChildren();
+  const rooms = floor.items.filter(item => item.type === 'room');
+  const outlines = floor.items.filter(item => item.type === 'outline');
+  for (const item of outlines) drawing.append(svg('path',{class:'outline',d:path(item.rings,true),'fill-rule':'evenodd'}));
+  const halls = floor.items.filter(item => item.type === 'passages').flatMap(item => item.rings);
+  const zones = outlines.length ? drawRoomZones(rooms,outlines,halls) : new Map();
+  for (const item of floor.items.filter(item => item.rings && item.type !== 'outline')) {
+    drawing.append(svg('path',{class:item.type,d:path(item.rings,item.type !== 'wall'),'fill-rule':'evenodd'}));
+  }
+  for (const item of outlines) drawing.append(svg('path',{class:'outline-border',d:path(item.rings,true)}));
+  drawDoors(rooms,[...halls,...outlines.flatMap(item => item.rings)]);
+  if (byId('notes').checked) {
+    for (const stroke of floor.ink || []) drawing.append(svg('path',{d:path([stroke.points],false),fill:'none',stroke:'var(--accent)','stroke-width':stroke.width,'stroke-linecap':'round','stroke-linejoin':'round'}));
+  }
+  for (const item of floor.items.filter(item => item.type === 'label')) {
+    const entrance = item.title === 'ГЛАВНЫЙ ВХОД';
+    drawing.append(svg('text',{x:item.x,y:item.y,class:entrance ? 'sign entrance' : 'sign','text-anchor':'middle','dominant-baseline':'central'},entrance ? '↑  Главный вход' : item.title));
+  }
+  for (const item of floor.items.filter(item => item.type === 'stair')) {
+    const node = svg('g',{class:'stair',transform:`translate(${item.x} ${item.y})`});
+    node.append(svg('title',{},item.title),svg('rect',{x:-14,y:-11,width:28,height:22,rx:5}),svg('path',{d:'M-9 5h4v-4h5v-4h5v-4h4'}),svg('text',{class:'stair-label',y:-16,'text-anchor':'middle'},item.title));
+    drawing.append(node);
+  }
+  for (const item of rooms) {
+    const code = item.code || item.title;
+    const band = zones.get(item);
+    const width = band ? Math.max(21,code.length * 7.1 + 4) : Math.max(33,code.length * 7.7 + 10);
+    const node = svg('g',{class:`room ${band ? 'banded' : ''} ${item.kind !== 'room' ? 'feature' : ''} ${item === active ? 'active' : ''}`,transform:`translate(${band?.x ?? item.x} ${band?.y ?? item.y})`,tabindex:0,role:'button','aria-label':`${code}, ${item.title}`,'aria-pressed':String(item === active)});
+    if (!band) node.append(svg('rect',{x:-width/2,y:-10,width,height:20,rx:4}));
+    node.append(svg('text',{'text-anchor':'middle','dominant-baseline':'central'},code));
+    function choose() {
+      select(item);
+      for (const old of drawing.querySelectorAll('.room.active')) {
+        old.classList.remove('active');
+        old.setAttribute('aria-pressed','false');
+      }
+      drawing.querySelector('.room-zone.active')?.classList.remove('active');
+      band?.zone.classList.add('active');
+      node.classList.add('active');
+      node.setAttribute('aria-pressed','true');
+    }
+    node.addEventListener('click',() => { if (!suppressClick) choose(); });
+    band?.zone.addEventListener('click',() => { if (!suppressClick) choose(); });
+    if (band) {
+      node.addEventListener('focus',() => band.zone.classList.toggle('keyboard-focus',node.matches(':focus-visible')));
+      node.addEventListener('blur',() => band.zone.classList.remove('keyboard-focus'));
+    }
+    node.addEventListener('keydown',event => {
+      if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); choose(); }
+    });
+    drawing.append(node);
+  }
+}
+
+function select(item) {
+  active = item;
+  const selection = byId('selection');
+  selection.replaceChildren();
+  if (!item) { selection.textContent = floor.name; return; }
+  const title = document.createElement('strong');
+  title.textContent = item.code || item.title;
+  selection.append(title, ' · ' + [item.code ? item.title : '',floor.name,item.note].filter(Boolean).join(' · '));
+}
+
+function applyCamera() { map.setAttribute('viewBox',Object.values(camera).join(' ')); }
+function fit() {
+  const points = floor.items.filter(item => item.rings).flatMap(item => item.rings.flat());
+  const xs = points.map(point => point[0]);
+  const ys = points.map(point => point[1]);
+  const x = Math.min(...xs) - 25;
+  const y = Math.min(...ys) - 25;
+  const w = Math.max(...xs) - x + 25;
+  const h = Math.max(...ys) - y + 25;
+  const aspect = map.clientWidth / map.clientHeight || 1;
+  const width = Math.max(w,h*aspect);
+  const height = width/aspect;
+  fitted = {x:x+(w-width)/2,y:y+(h-height)/2,w:width,h:height};
+  camera = {...fitted};
+  applyCamera();
+}
+
+function showFloor(next) {
+  floor = next;
+  focusedFromSearch = false;
+  byId('floorTitle').textContent = ['Первый этаж','Второй этаж','Третий этаж','Четвёртый этаж','Пятый этаж'][floor.floor-1] || floor.name;
+  select(null);
+  for (const button of byId('floors').children) button.setAttribute('aria-pressed',String(Number(button.value) === floor.floor));
+  map.setAttribute('aria-label','План корпуса № 2, ' + floor.name);
+  byId('notesLabel').hidden = !floor.ink?.length;
+  draw();
+  fit();
+}
+
+for (const level of project.floors) {
+  const button = document.createElement('button');
+  button.textContent = level.floor;
+  button.value = level.floor;
+  button.setAttribute('aria-label',level.name);
+  button.onclick = () => showFloor(level);
+  byId('floors').append(button);
+}
+byId('notes').onchange = draw;
+byId('reset').onclick = () => { focusedFromSearch = false; fit(); };
+new ResizeObserver(() => {
+  fit();
+  if (active && focusedFromSearch) focusRoom(active);
+}).observe(map);
+
+function normalize(value) {
+  return value.toLowerCase().replaceAll('ё','е').replace(/[‐‑–—]/g,'-').trim();
+}
+function closeResults() { results.hidden = true; query.setAttribute('aria-expanded','false'); }
+function openRoom(entry) {
+  showFloor(entry.floor);
+  select(entry.item);
+  draw();
+  focusedFromSearch = true;
+  focusRoom(entry.item);
+  query.value = entry.item.code || entry.item.title;
+  closeResults();
+}
+function focusRoom(item) {
+  const width = Math.min(camera.w,Math.max(300,120*camera.w/camera.h));
+  const height = width*camera.h/camera.w;
+  camera = {x:item.x-width/2,y:item.y-height/2,w:width,h:height};
+  applyCamera();
+}
+function matches(item,term) {
+  const code = normalize(item.code || '');
+  const grouped = code.match(/^(\d+)([а-я](?:,\s*[а-я])+)$/u);
+  return code.includes(term) || normalize(item.title).includes(term) ||
+    Boolean(grouped && grouped[2].split(',').some(suffix => grouped[1] + suffix.trim() === term));
+}
+let hits = [];
+query.addEventListener('input',() => {
+  const term = normalize(query.value);
+  results.replaceChildren();
+  if (!term) { hits = []; closeResults(); return; }
+  hits = index.filter(({item}) => matches(item,term)).sort((a,b) =>
+    Number(normalize(b.item.code || '') === term)-Number(normalize(a.item.code || '') === term));
+  for (const entry of hits.slice(0,20)) {
+    const button = document.createElement('button');
+    button.textContent = [entry.item.code,entry.item.title,entry.floor.name].filter(Boolean).join(' · ');
+    button.onclick = () => { query.focus(); openRoom(entry); };
+    results.append(button);
+  }
+  if (!hits.length) {
+    const status = document.createElement('p');
+    status.textContent = 'Кабинет не найден';
+    results.append(status);
+  }
+  results.hidden = false;
+  query.setAttribute('aria-expanded','true');
+});
+query.addEventListener('keydown',event => {
+  if (event.key === 'Escape') closeResults();
+  if (event.key === 'ArrowDown' && !results.hidden) { event.preventDefault(); results.querySelector('button')?.focus(); }
+  if (event.key === 'Enter' && !results.hidden && hits[0]) openRoom(hits[0]);
+});
+results.addEventListener('keydown',event => {
+  if (event.key === 'Escape') { closeResults(); query.focus(); }
+});
+document.addEventListener('pointerdown',event => {
+  if (!event.target.closest('.search')) closeResults();
+});
+
+function zoom(factor,px = map.clientWidth/2,py = map.clientHeight/2) {
+  focusedFromSearch = false;
+  const scale = Math.max(.13,Math.min(1.7,camera.w * factor/fitted.w))*fitted.w/camera.w;
+  camera.x += px/map.clientWidth*camera.w*(1-scale);
+  camera.y += py/map.clientHeight*camera.h*(1-scale);
+  camera.w *= scale;
+  camera.h *= scale;
+  applyCamera();
+}
+byId('minus').onclick = () => zoom(1.3);
+byId('plus').onclick = () => zoom(1/1.3);
+map.addEventListener('wheel',event => {
+  event.preventDefault();
+  const rect = map.getBoundingClientRect();
+  zoom(Math.exp(Math.max(-150,Math.min(150,event.deltaY))*.003),event.clientX-rect.left,event.clientY-rect.top);
+},{passive:false});
+map.addEventListener('pointerdown',event => {
+  if (event.button !== 0) return;
+  if (!pointers.size) { moved = false; suppressClick = false; }
+  pointers.set(event.pointerId,{x:event.clientX,y:event.clientY});
+  if (pointers.size > 1) moved = true;
+});
+map.addEventListener('pointermove',event => {
+  const previous = pointers.get(event.pointerId);
+  if (!previous) return;
+  const next = {x:event.clientX,y:event.clientY};
+  const dx = next.x-previous.x;
+  const dy = next.y-previous.y;
+  if (!moved && Math.hypot(dx,dy) < 4) return;
+  moved = true;
+  focusedFromSearch = false;
+  map.setPointerCapture(event.pointerId);
+  map.classList.add('dragging');
+  const other = [...pointers].find(([id]) => id !== event.pointerId)?.[1];
+  if (other) {
+    const distance = Math.hypot(next.x-other.x,next.y-other.y);
+    const oldDistance = Math.hypot(previous.x-other.x,previous.y-other.y);
+    const rect = map.getBoundingClientRect();
+    if (distance > 0) zoom(oldDistance/distance,(previous.x+other.x)/2-rect.left,(previous.y+other.y)/2-rect.top);
+  }
+  const fraction = other ? .5 : 1;
+  camera.x -= dx*camera.w/map.clientWidth*fraction;
+  camera.y -= dy*camera.h/map.clientHeight*fraction;
+  pointers.set(event.pointerId,next);
+  applyCamera();
+});
+function release(event) {
+  if (!pointers.delete(event.pointerId)) return;
+  suppressClick = moved;
+  if (!pointers.size) map.classList.remove('dragging');
+}
+window.addEventListener('pointerup',release);
+window.addEventListener('pointercancel',release);
+if (new URLSearchParams(location.search).has('embed')) document.documentElement.classList.add('embedded');
+
+function findRoom(code) {
+  const term = normalize(code);
+  if (!term) return null;
+  return index.find(({item}) => normalize(item.code || '') === term) ||
+    index.find(({item}) => item.code && matches(item,term) && normalize(item.code).includes(','));
+}
+window.buildingMap = {
+  setTheme,
+  hasRoom(code) { return Boolean(findRoom(code)); },
+  showRoom(code) {
+    const entry = findRoom(code);
+    if (!entry) return false;
+    openRoom(entry);
+    return true;
+  }
+};
+showFloor(floor);
+</script>
+</body>
+</html>
