@@ -91,10 +91,15 @@ $('#studyForm').onsubmit=event=>{
  tab('schedule');
  $('#studyCard').focus();
 };
-function setTheme(dark){document.body.classList.toggle('dark',dark);$('#pTheme').textContent=dark?'Тёмная':'Светлая';}
+function setTheme(dark){
+ document.body.classList.toggle('dark',dark);
+ $('#pTheme').textContent=dark?'Тёмная':'Светлая';
+ mapController()?.setTheme(dark?'dark':'light');
+}
 setTheme(pref('theme')?pref('theme')==='dark':matchMedia('(prefers-color-scheme: dark)').matches);
 function switchTheme(){setTheme(!document.body.classList.contains('dark'));save('theme',document.body.classList.contains('dark')?'dark':'light');}
 function tab(key){
+ if(key==='map') startMap();
  for(const btn of document.querySelectorAll('.dock button')){
   const active=btn.dataset.tab===key;
   $('#'+btn.dataset.tab).hidden=!active;
@@ -143,6 +148,46 @@ $('#chooseGroup').onclick=openStudy;$('#studyCard').onclick=openStudy;
 function normalizeRoom(text){
  return text.toLowerCase().replace(/ё/g,'е').replace(/[–—]/g,'-').trim();
 }
+function mapController(){return $('#buildingMap').contentWindow?.buildingMap;}
+let pendingMapRoom=null;
+function startMap(){
+ const frame=$('#buildingMap');
+ if(!frame.getAttribute('src')) frame.src=frame.dataset.src;
+}
+function showRoomOnMap(code,liveFloorId){
+ pendingMapRoom={code,liveFloorId};
+ startMap();
+ applyMapRoom();
+}
+function applyMapRoom(){
+ const map=mapController();
+ if(!map||!pendingMapRoom)return;
+ const {code,liveFloorId}=pendingMapRoom;
+ pendingMapRoom=null;
+ const roomCode=code.replace(/-2$/,'');
+ const status=$('#mapStatus');
+ if(map.showRoom(roomCode)){
+  status.hidden=true;
+  $('#floorContent').replaceChildren();
+  $('#buildingMap').scrollIntoView({block:'nearest'});
+  return;
+ }
+ status.textContent='Кабинет '+code+' на плане пока не найден.';
+ status.hidden=false;
+ if(liveFloorId)loadFloor(liveFloorId,code);
+}
+$('#buildingMap').addEventListener('load',()=>{
+ const map=mapController();
+ if(!map){
+  const status=$('#mapStatus');
+  status.textContent='Не удалось открыть карту корпуса.';
+  status.hidden=false;
+  return;
+ }
+ map.setTheme(document.body.classList.contains('dark')?'dark':'light');
+ applyMapRoom();
+ searchRooms();
+});
 let roomRequest=0;
 async function searchRooms(){
  const request=++roomRequest;
@@ -181,12 +226,12 @@ async function searchRooms(){
    floor.textContent=live.floor+' этаж';
    label.append(floor);
   }
-  if(live?.floor_id){
+  if(live?.floor_id || mapController()?.hasRoom(code.replace(/-2$/,''))){
    const button=document.createElement('button');
    button.type='button';
    button.className='chip';
-   button.textContent='Кабинеты на этаже';
-   button.onclick=()=>loadFloor(live.floor_id,code);
+   button.textContent='Показать на карте';
+   button.onclick=()=>showRoomOnMap(code,live?.floor_id);
    label.append(button);
   }
   row.append(num,label);return row;
@@ -247,13 +292,13 @@ document.body.addEventListener('click',event=>{
  addRoom(button.dataset.room);
  $('#roomSearch').value=button.dataset.room;
  floorRequest++;
- $('#floorContent').textContent='Выбери кабинет, чтобы посмотреть этаж.';
+ $('#floorContent').replaceChildren();
  searchRooms();
- $('#roomHeading').focus();
+ showRoomOnMap(button.dataset.room);
 });
 $('#roomSearch').oninput=()=>{
  floorRequest++;
- $('#floorContent').textContent='Выбери кабинет, чтобы посмотреть этаж.';
+ $('#floorContent').replaceChildren();
  searchRooms();
 };searchRooms();tab('schedule');
 async function render(){
