@@ -361,6 +361,7 @@ async function render(){
  $('#dayMode').setAttribute('aria-pressed',!weekly);
  $('#weekMode').setAttribute('aria-pressed',weekly);
  displayedRows=[];
+ featuredMarkup='';
  $('#featured').replaceChildren();
  $('#lessons').textContent='Загружаем расписание…';
  const params=new URLSearchParams({group_id:groupsByName.get(study.group).id,date_from:start,date_to:end});
@@ -379,14 +380,79 @@ async function render(){
   $('#lessons button').onclick=render;
   return;
  }
- const first=rows.find(r=>r[0]===day+1);
- $('#featured').innerHTML=(!weekly&&first)?'<article class="hero"><small>Первая пара · '+first[2]+' - '+first[3]+'</small><h2>'+escapeText(first[4])+'</h2><p class="kind">'+escapeText(lessonMeta(first))+'</p><div class="hero-footer"><p>'+escapeText(first[5])+'</p><div class="room-links">'+(roomLinks(first[6])||'<span>Кабинет не указан</span>')+'</div></div></article>':'';
+ updateFeatured();
  $('#lessons').innerHTML=(weekly?dates.map((_,i)=>i).slice(startDay,endDay+1):[day]).map(i=>{
  const items=rows.map((r,n)=>r[0]===i+1?'<div class="lesson-entry" data-type="'+escapeText(r[8])+'"><button class="lesson" data-index="'+n+'"><span><b>'+r[2]+'</b><small>'+r[3]+'</small></span><span class="title">'+escapeText(r[4])+'<small>'+escapeText(lessonMeta(r))+'</small></span></button><div class="room-links">'+roomLinks(r[6])+'</div></div>':'').join('');
  return (weekly?'<h3 class="weektitle">'+names[i]+', '+dates[i]+'</h3>':'')+'<div class="list">'+(items||'<p class="empty">Пар нет</p>')+'</div>';
  }).join('');
 }
-$('.days').onclick=e=>{const b=e.target.closest('button');if(b){day=Number(b.dataset.day);weekly=false;render();}};
+const universityTime=new Intl.DateTimeFormat('en-GB',{
+ timeZone:'Europe/Moscow',hour:'2-digit',minute:'2-digit',hourCycle:'h23'
+});
+let featuredMarkup='';
+function updateFeatured(){
+ const featured=$('#featured');
+ if(weekly||!weeks.length||!displayedRows.length)return;
+ const lessons=displayedRows.filter(row=>row[0]===day+1)
+  .sort((a,b)=>a[2].localeCompare(b[2])||a[1]-b[1]);
+ const first=lessons[0];
+ if(!first)return;
+ const selectedDate=new Date(monday(week)+day*dayMs).toISOString().slice(0,10);
+ const now=new Date();
+ const today=selectedDate===universityDate.format(now);
+ const time=universityTime.format(now);
+ let cards=[['Первая пара',first]];
+ if(today&&time>=first[2]){
+  const current=lessons.filter(row=>row[2]<=time&&time<row[3]);
+  const next=lessons.find(row=>time<row[2]);
+  cards=current.map(row=>['Текущая пара',row]);
+  if(next)cards.push(...lessons.filter(row=>row[2]===next[2]).map(row=>['Следующая пара',row]));
+ }
+ const markup=cards.map(([label,row])=>'<article class="hero"><small>'+label+' · '+escapeText(row[2])+' - '+escapeText(row[3])+'</small><h2>'+escapeText(row[4])+'</h2><p class="kind">'+escapeText(lessonMeta(row))+'</p><div class="hero-footer"><p>'+escapeText(row[5])+'</p><div class="room-links">'+(roomLinks(row[6])||'<span>Кабинет не указан</span>')+'</div></div></article>').join('')||'<p class="empty">На сегодня пары закончились.</p>';
+ if(markup!==featuredMarkup){
+  featuredMarkup=markup;
+  featured.innerHTML=markup;
+ }
+}
+setInterval(updateFeatured,1000);
+document.addEventListener('visibilitychange',()=>{
+ if(!document.hidden)updateFeatured();
+});
+const dayStrip=$('.days');
+let weekGesture=null;
+let suppressDayClickUntil=0;
+dayStrip.addEventListener('pointerdown',event=>{
+ if(event.isPrimary&&(event.pointerType==='touch'||event.pointerType==='pen')){
+  weekGesture={id:event.pointerId,x:event.clientX,y:event.clientY};
+ }
+});
+dayStrip.addEventListener('pointercancel',event=>{
+ if(event.pointerId===weekGesture?.id)weekGesture=null;
+});
+dayStrip.addEventListener('pointerup',event=>{
+ if(event.pointerId!==weekGesture?.id)return;
+ const dx=event.clientX-weekGesture.x;
+ const dy=event.clientY-weekGesture.y;
+ weekGesture=null;
+ if(Math.abs(dx)<42||Math.abs(dx)<Math.abs(dy)*1.5)return;
+ suppressDayClickUntil=performance.now()+350;
+ showWeek(week+(dx<0?1:-1));
+});
+dayStrip.onclick=event=>{
+ if(event.detail&&performance.now()<suppressDayClickUntil)return;
+ const button=event.target.closest('button[data-day]');
+ if(button&&!button.disabled){
+  day=Number(button.dataset.day);
+  weekly=false;
+  render();
+ }
+};
+dayStrip.addEventListener('keydown',event=>{
+ if(event.key!=='ArrowLeft'&&event.key!=='ArrowRight')return;
+ event.preventDefault();
+ showWeek(week+(event.key==='ArrowRight'?1:-1));
+ dayStrip.querySelector('[aria-pressed=true]:not(:disabled)')?.focus();
+});
 function showWeek(index){
  if(index<0||index>=weeks.length)return;
  week=index;

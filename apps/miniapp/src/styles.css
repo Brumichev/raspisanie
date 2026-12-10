@@ -93,3 +93,6 @@ dialog .room-static{display:grid;align-content:center}
 .map-card{padding:var(--panel-padding);min-width:0}
 #roomResults:not([hidden]){max-height:180px;overflow:auto;margin-top:6px}
 .map-panel{border:1px solid var(--line);padding:12px}
+
+.days{touch-action:pan-y}
+#featured:not(:empty){display:grid;gap:12px}
