@@ -170,7 +170,7 @@ function applyMapRoom(){
  if(map.showRoom(roomCode)){
   status.hidden=true;
   $('#floorContent').replaceChildren();
-  $('#buildingMap').scrollIntoView({block:'nearest'});
+  $('#buildingMap').scrollIntoView({block:'start'});
   return;
  }
  status.textContent='Кабинет '+code+' на плане пока не найден.';
@@ -186,8 +186,9 @@ $('#buildingMap').addEventListener('load',()=>{
   return;
  }
  map.setTheme(document.body.classList.contains('dark')?'dark':'light');
+ const hadSelection=Boolean(pendingMapRoom);
  applyMapRoom();
- searchRooms();
+ if(!hadSelection)searchRooms();
 });
 let roomRequest=0;
 async function searchRooms(){
@@ -234,32 +235,30 @@ async function searchRooms(){
   }
  }
  results.hidden=false;
- results.replaceChildren(...matches.map(([code,title,words,rank,source])=>{
-  const row=document.createElement('div');row.className='place';
-  const num=document.createElement('b');num.textContent=code;
-  const label=document.createElement('div');
+ results.replaceChildren(...matches.map(([code,title])=>{
+  const row=document.createElement('button');
+  row.type='button';
+  row.className='place';
+  const num=document.createElement('b');
+  num.textContent=code;
+  const label=document.createElement('span');
   label.className='place-info';
   const name=document.createElement('span');
   name.className='place-name';
   name.textContent=title;
   label.append(name);
-  row.append(num,label);
-  if(source){const a=document.createElement('a');a.textContent='Страница ВлГУ';a.href=source;a.target='_blank';a.rel='noopener';label.append(a);}
   const live=liveRooms.get(normalizeRoom(code));
   if(live?.floor!=null){
-   const floor=document.createElement('div');
+   const floor=document.createElement('small');
    floor.textContent=live.floor+' этаж';
    label.append(floor);
   }
-  if(live?.floor_id || mapController()?.hasRoom(code.replace(/-2$/,''))){
-   const button=document.createElement('button');
-   button.type='button';
-   button.className='chip';
-   button.textContent='Показать на карте';
-   button.setAttribute('aria-label','Показать '+title+' ('+code+') на карте');
-   button.onclick=()=>showRoomOnMap(code,live?.floor_id);
-   label.append(button);
-  }
+  row.append(num,label);
+  row.onclick=()=>{
+   $('#roomSearch').blur();
+   results.hidden=true;
+   showRoomOnMap(code,live?.floor_id);
+  };
   return row;
  }));
  if(!matches.length)results.textContent='Совпадений пока нет. Попробуй номер или сокращение кафедры.';
@@ -322,6 +321,9 @@ document.body.addEventListener('click',event=>{
  searchRooms();
  showRoomOnMap(button.dataset.room);
 });
+$('#roomSearch').onfocus=()=>{
+ if($('#roomResults').hidden&&$('#roomSearch').value.trim())searchRooms();
+};
 $('#roomSearch').oninput=()=>{
  floorRequest++;
  $('#floorContent').replaceChildren();
@@ -331,7 +333,7 @@ $('#roomSearch').oninput=()=>{
 };
 $('#roomSearch').onkeydown=event=>{
  if(event.key!=='Enter')return;
- const firstResult=$('#roomResults button');
+ const firstResult=$('#roomResults:not([hidden]) button');
  if(firstResult){
   event.preventDefault();
   firstResult.click();
@@ -355,9 +357,7 @@ async function render(){
  $('#prevWeek').disabled=week===0;
  $('#nextWeek').disabled=week===weeks.length-1;
  $('#currentWeek').disabled=currentWeek()<0||week===currentWeek();
- $('.days').innerHTML=dates.map((d,i)=>'<button data-day="'+i+'" '+(i<startDay||i>endDay?'disabled ':'')+'aria-pressed="'+(i===day&&!weekly)+'"><small>'+['Пн','Вт','Ср','Чт','Пт','Сб','Вс'][i]+'</small><b>'+d.split(' ')[0]+'</b></button>').join('');
- const today=currentWeek()===week?todayIndex(week):-1;
- $('#today').hidden=weekly||currentWeek()<0||day===today;
+ syncDayStrip();
  $('#dayMode').setAttribute('aria-pressed',!weekly);
  $('#weekMode').setAttribute('aria-pressed',weekly);
  displayedRows=[];
@@ -408,7 +408,7 @@ function updateFeatured(){
   cards=current.map(row=>['Текущая пара',row]);
   if(next)cards.push(...lessons.filter(row=>row[2]===next[2]).map(row=>['Следующая пара',row]));
  }
- const markup=cards.map(([label,row])=>'<article class="hero"><small>'+label+' · '+escapeText(row[2])+' - '+escapeText(row[3])+'</small><h2>'+escapeText(row[4])+'</h2><p class="kind">'+escapeText(lessonMeta(row))+'</p><div class="hero-footer"><p>'+escapeText(row[5])+'</p><div class="room-links">'+(roomLinks(row[6])||'<span>Кабинет не указан</span>')+'</div></div></article>').join('')||'<p class="empty">На сегодня пары закончились.</p>';
+ const markup=cards.map(([label,row])=>'<article class="hero"><button class="hero-details" type="button" data-index="'+displayedRows.indexOf(row)+'" aria-label="'+escapeText('Подробнее: '+row[4])+'"></button><small>'+label+' · '+escapeText(row[2])+' - '+escapeText(row[3])+'</small><h2>'+escapeText(row[4])+'</h2><p class="kind">'+escapeText(lessonMeta(row))+'</p><div class="hero-footer"><p>'+escapeText(row[5])+'</p><div class="room-links">'+(roomLinks(row[6])||'<span>Кабинет не указан</span>')+'</div></div></article>').join('')||'<p class="empty">На сегодня пары закончились.</p>';
  if(markup!==featuredMarkup){
   featuredMarkup=markup;
   featured.innerHTML=markup;
@@ -419,45 +419,92 @@ document.addEventListener('visibilitychange',()=>{
  if(!document.hidden)updateFeatured();
 });
 const dayStrip=$('.days');
-let weekGesture=null;
-let suppressDayClickUntil=0;
-dayStrip.addEventListener('pointerdown',event=>{
- if(event.isPrimary&&(event.pointerType==='touch'||event.pointerType==='pen')){
-  weekGesture={id:event.pointerId,x:event.clientX,y:event.clientY};
+const monthLabel=new Intl.DateTimeFormat('ru-RU',{timeZone:'UTC',month:'long'});
+let dayStripWeeks=null;
+function syncDayStrip(){
+ if(dayStripWeeks!==weeks){
+  dayStripWeeks=weeks;
+  dayStrip.innerHTML=weeks.map(({date_from:start,date_to:end,week_number:number},index)=>{
+   const weekStart=monday(index);
+   const days=['Пн','Вт','Ср','Чт','Пт','Сб','Вс'].map((name,i)=>{
+    const date=new Date(weekStart+i*dayMs);
+    const iso=date.toISOString().slice(0,10);
+    return '<button type="button" data-day="'+i+'" '+(iso<start||iso>end?'disabled ':'')+
+     'aria-label="'+name+', '+dateLabel.format(date)+'"><small>'+name+'</small><b>'+date.getUTCDate()+'</b></button>';
+   }).join('');
+   return '<div class="days-page" data-week="'+index+'" role="group" aria-label="Неделя '+number+'">'+days+'</div>';
+  }).join('');
  }
-});
-dayStrip.addEventListener('pointercancel',event=>{
- if(event.pointerId===weekGesture?.id)weekGesture=null;
-});
-dayStrip.addEventListener('pointerup',event=>{
- if(event.pointerId!==weekGesture?.id)return;
- const dx=event.clientX-weekGesture.x;
- const dy=event.clientY-weekGesture.y;
- weekGesture=null;
- if(Math.abs(dx)<42||Math.abs(dx)<Math.abs(dy)*1.5)return;
- suppressDayClickUntil=performance.now()+350;
- showWeek(week+(dx<0?1:-1));
-});
+ for(const button of dayStrip.querySelectorAll('[data-day]')){
+  button.setAttribute('aria-pressed',!weekly&&Number(button.dataset.day)===day&&Number(button.parentElement.dataset.week)===week);
+ }
+ updateVisibleMonth();
+}
+function updateVisibleMonth(){
+ const label=$('#daysMonth');
+ const current=currentWeek();
+ const visibleWeek=dayStrip.clientWidth ? Math.round(dayStrip.scrollLeft/dayStrip.clientWidth) : week;
+ $('#today').hidden=weekly||current<0||(week===current&&day===todayIndex(current)&&visibleWeek===current);
+ if(!dayStrip.clientWidth||!weeks.length){
+  label.hidden=true;
+  return;
+ }
+ const index=Math.max(0,Math.min(weeks.length-1,visibleWeek));
+ const selectedMonth=monthLabel.format(monday(week)+day*dayMs);
+ // Thursday determines the month for a week that spans two months.
+ const visibleMonth=monthLabel.format(monday(index)+3*dayMs);
+ label.textContent=visibleMonth;
+ label.hidden=index===week||visibleMonth===selectedMonth;
+}
+dayStrip.addEventListener('scroll',updateVisibleMonth,{passive:true});
+let wheelReadyAt=0;
+function scrollToSelectedWeek(){
+ if(dayStrip.children[week]&&dayStrip.clientWidth){
+  dayStrip.scrollTo({left:week*dayStrip.clientWidth});
+  updateVisibleMonth();
+ }
+}
+let dayStripWidth=0;
+new ResizeObserver(()=>{
+ const width=dayStrip.clientWidth;
+ if(!width||width===dayStripWidth)return;
+ const visibleWeek=dayStripWidth ? Math.round(dayStrip.scrollLeft/dayStripWidth) : week;
+ dayStripWidth=width;
+ dayStrip.scrollTo({left:visibleWeek*width});
+ updateVisibleMonth();
+}).observe(dayStrip);
+dayStrip.addEventListener('wheel',event=>{
+ if(event.ctrlKey||Math.abs(event.deltaX)>=Math.abs(event.deltaY))return;
+ const index=Math.round(dayStrip.scrollLeft/dayStrip.clientWidth)+Math.sign(event.deltaY);
+ if(index<0||index>=weeks.length)return;
+ event.preventDefault();
+ const now=performance.now();
+ if(now<wheelReadyAt)return;
+ wheelReadyAt=now+350;
+ dayStrip.scrollTo({left:index*dayStrip.clientWidth,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});
+},{passive:false});
 dayStrip.onclick=event=>{
- if(event.detail&&performance.now()<suppressDayClickUntil)return;
  const button=event.target.closest('button[data-day]');
  if(button&&!button.disabled){
+  week=Number(button.parentElement.dataset.week);
   day=Number(button.dataset.day);
   weekly=false;
   render();
+  scrollToSelectedWeek();
  }
 };
 dayStrip.addEventListener('keydown',event=>{
  if(event.key!=='ArrowLeft'&&event.key!=='ArrowRight')return;
  event.preventDefault();
  showWeek(week+(event.key==='ArrowRight'?1:-1));
- dayStrip.querySelector('[aria-pressed=true]:not(:disabled)')?.focus();
+ dayStrip.querySelector('[aria-pressed=true]:not(:disabled)')?.focus({preventScroll:true});
 });
 function showWeek(index){
  if(index<0||index>=weeks.length)return;
  week=index;
  day=currentWeek()===week?todayIndex(week):(Date.parse(weeks[week].date_from)-monday(week))/dayMs;
  render();
+ scrollToSelectedWeek();
 }
 $('#prevWeek').onclick=()=>showWeek(week-1);
 $('#nextWeek').onclick=()=>showWeek(week+1);
@@ -468,7 +515,21 @@ $('#today').onclick=()=>{
 };
 $('#theme').onclick=switchTheme;$('#pTheme').onclick=switchTheme;
 $('#dayMode').onclick=()=>{weekly=false;render()};$('#weekMode').onclick=()=>{weekly=true;render()};
-$('#lessons').onclick=e=>{const b=e.target.closest('button[data-index]');if(!b)return;const r=displayedRows[+b.dataset.index];$('#detailTime').textContent=dates[r[0]-1]+' · '+r[1]+' пара · '+r[2]+' - '+r[3];$('#detailTitle').textContent=r[4];$('#detailBody').textContent=[r[5],r[8],r[7]?'Подгруппа '+r[7]:''].filter(Boolean).join(' · ');$('#detailRooms').innerHTML=roomLinks(r[6]);$('dialog').showModal();};
+function openLesson(index){
+ const row=displayedRows[index];
+ if(!row)return;
+ $('#detailTime').textContent=dates[row[0]-1]+' · '+row[1]+' пара · '+row[2]+' - '+row[3];
+ $('#detailTitle').textContent=row[4];
+ $('#detailBody').textContent=[row[5],row[8],row[7]?'Подгруппа '+row[7]:''].filter(Boolean).join(' · ');
+ $('#detailRooms').innerHTML=roomLinks(row[6]);
+ $('dialog').showModal();
+}
+for(const selector of ['#lessons','#featured']){
+ $(selector).onclick=event=>{
+  const button=event.target.closest('button[data-index]');
+  if(button)openLesson(Number(button.dataset.index));
+ };
+}
 $('#close').onclick=()=>$('dialog').close();
 async function initialize(){
  $('#chooseGroup').disabled=true;
