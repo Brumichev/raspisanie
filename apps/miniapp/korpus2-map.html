@@ -31,9 +31,30 @@ svg#map{display:block;width:100%;height:clamp(390px,65vh,760px);touch-action:non
 .room text{fill:var(--ink);font-size:12px;font-weight:700;pointer-events:none}.sign{fill:var(--muted);font-size:12px;font-weight:650;pointer-events:none}.stair rect{fill:var(--accent)}.stair path{fill:none;stroke:var(--panel);stroke-width:1.7}
 .foot{margin-top:12px;color:var(--muted);font-size:14px}.selection{color:var(--ink);min-height:24px}.selection strong{color:var(--accent)}
 @media(max-width:620px){.search{flex-basis:100%}.toolbar{gap:8px}svg#map{height:clamp(400px,60dvh,640px)}.controls{bottom:8px;right:8px}.foot{gap:4px}}
-.embedded main{padding:0}.embedded header{display:none}.embedded .stage{border:1px solid var(--line);border-radius:12px}
-.embedded svg#map{height:calc(100vh - 112px);min-height:290px}.embedded .foot{margin-top:5px}
-@media(min-width:621px){.embedded svg#map{height:calc(100vh - 65px)}}
+:root.embedded{--bg:#222228;--panel:#101014;--ink:#f3f0ff;--muted:#b6b5c5;--line:#393946;--accent:#c5bfff;--surface:#29293a;--hall:#303043;--room:#42425c;--feature:#63578a}
+.embedded[data-theme=light]{--bg:#fff;--panel:#f4f4f8;--ink:#171721;--muted:#595c6d;--line:#d8d8e6;--accent:#4146af;--surface:#e4e3f4;--hall:#eeedf8;--room:#fafaff;--feature:#cfcbfa}
+.embedded body{font:15px/1.35 Roboto,Arial,sans-serif}
+.embedded main{max-width:none;height:100dvh;padding:0;display:grid;grid-template-rows:auto minmax(0,1fr) auto;gap:8px}
+.embedded header,.embedded .search{display:none}
+.embedded .toolbar{display:block;margin:0}
+.embedded .floors{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:2px;background:var(--panel);padding:3px;border-radius:16px}
+.embedded .floors button{min-width:0;min-height:44px;padding:0;border:0;border-radius:13px;background:transparent;color:var(--muted);font-weight:650;font-size:13px}
+.embedded .floors [aria-pressed=true]{background:var(--surface);color:var(--accent)}
+.embedded .stage{display:grid;grid-template-rows:minmax(0,1fr) auto;min-width:0;min-height:0;border:0;border-radius:16px;box-shadow:none}
+.embedded svg#map{width:100%;height:100%;min-height:0}
+.embedded .controls{position:static;justify-self:end;padding:0 6px 6px;gap:2px}
+.embedded .controls button{padding:0 10px;border:0;min-height:44px;background:var(--bg);color:var(--accent);font-weight:650;font-size:13px}
+.embedded .controls button+button{margin-left:3px}
+.embedded .foot{margin:0;display:block;font-size:13px}
+.embedded .selection{height:64px;display:grid;align-content:center;overflow:auto}
+.embedded .selection:empty{display:none}
+.embedded .foot{min-height:64px}
+.room-detail{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:11px;padding:8px 10px;background:var(--panel);border-radius:14px}
+.room-detail-number{display:grid;place-items:center;min-width:42px;min-height:42px;padding:0 7px;border-radius:11px;background:var(--surface);font-size:15px}
+.room-detail-name{font-weight:700;font-size:14px;overflow-wrap:anywhere}
+.room-detail-meta{display:block;color:var(--muted);font-size:12px;margin-top:2px}
+.room-detail-hint{margin:0;padding:0 10px;color:var(--muted)}
+.embedded #notesLabel{display:none}
 </style>
 </head>
 <body>
@@ -283,22 +304,51 @@ function select(item) {
   active = item;
   const selection = byId('selection');
   selection.replaceChildren();
+  if (embedded) {
+    if (!item) {
+      const hint = document.createElement('p');
+      hint.className = 'room-detail-hint';
+      hint.textContent = 'Нажми на кабинет на карте';
+      selection.append(hint);
+      return;
+    }
+    const card = document.createElement('div');
+    card.className = 'room-detail';
+    if (item.code) {
+      const number = document.createElement('strong');
+      number.className = 'room-detail-number';
+      number.textContent = item.code;
+      card.append(number);
+    } else {
+      card.style.gridTemplateColumns = 'minmax(0,1fr)';
+    }
+    const info = document.createElement('div');
+    const name = document.createElement('div');
+    const meta = document.createElement('small');
+    name.className = 'room-detail-name';
+    name.textContent = item.title || 'Аудитория';
+    meta.className = 'room-detail-meta';
+    meta.textContent = floor.name;
+    info.append(name, meta);
+    card.append(info);
+    selection.append(card);
+    return;
+  }
   if (!item) { selection.textContent = floor.name; return; }
   const title = document.createElement('strong');
   title.textContent = item.code || item.title;
-  selection.append(title, ' · ' + [item.code ? item.title : '',floor.name,item.note].filter(Boolean).join(' · '));
+  selection.append(title, ' · ' + [item.code ? item.title : '',floor.name].filter(Boolean).join(' · '));
 }
 
 function applyCamera() { map.setAttribute('viewBox',Object.values(camera).join(' ')); }
 function fit() {
-  const points = floor.items.filter(item => item.rings).flatMap(item => item.rings.flat());
-  const xs = points.map(point => point[0]);
-  const ys = points.map(point => point[1]);
-  const x = Math.min(...xs) - 25;
-  const y = Math.min(...ys) - 25;
-  const w = Math.max(...xs) - x + 25;
-  const h = Math.max(...ys) - y + 25;
-  const aspect = map.clientWidth / map.clientHeight || 1;
+  const bounds = drawing.getBBox();
+  const margin = 30;
+  const x = bounds.x - margin;
+  const y = bounds.y - margin;
+  const w = bounds.width + 2 * margin;
+  const h = bounds.height + 2 * margin;
+  const aspect = map.clientWidth && map.clientHeight ? map.clientWidth / map.clientHeight : 1;
   const width = Math.max(w,h*aspect);
   const height = width/aspect;
   fitted = {x:x+(w-width)/2,y:y+(h-height)/2,w:width,h:height};
@@ -318,9 +368,12 @@ function showFloor(next) {
   fit();
 }
 
+const embedded = new URLSearchParams(location.search).has('embed') || window.frameElement?.id === 'buildingMap';
+if (embedded) document.documentElement.classList.add('embedded');
 for (const level of project.floors) {
   const button = document.createElement('button');
-  button.textContent = level.floor;
+  button.textContent = embedded ? level.floor + ' этаж' : level.floor;
+  button.type = 'button';
   button.value = level.floor;
   button.setAttribute('aria-label',level.name);
   button.onclick = () => showFloor(level);
@@ -444,7 +497,7 @@ function release(event) {
 }
 window.addEventListener('pointerup',release);
 window.addEventListener('pointercancel',release);
-if (new URLSearchParams(location.search).has('embed')) document.documentElement.classList.add('embedded');
+
 
 function findRoom(code) {
   const term = normalize(code);
@@ -454,6 +507,12 @@ function findRoom(code) {
 }
 window.buildingMap = {
   setTheme,
+  searchRooms(value) {
+    const term = normalize(value);
+    if (!term) return [];
+    return index.filter(({item}) => matches(item,term))
+      .map(({item}) => ({code:item.code, title:item.title}));
+  },
   hasRoom(code) { return Boolean(findRoom(code)); },
   showRoom(code) {
     const entry = findRoom(code);
@@ -466,3 +525,4 @@ showFloor(floor);
 </script>
 </body>
 </html>
+

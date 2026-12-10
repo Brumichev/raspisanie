@@ -166,6 +166,7 @@ function applyMapRoom(){
  pendingMapRoom=null;
  const roomCode=code.replace(/-2$/,'');
  const status=$('#mapStatus');
+ floorRequest++;
  if(map.showRoom(roomCode)){
   status.hidden=true;
   $('#floorContent').replaceChildren();
@@ -192,14 +193,32 @@ let roomRequest=0;
 async function searchRooms(){
  const request=++roomRequest;
  const query=normalizeRoom($('#roomSearch').value);
+ const results=$('#roomResults');
+ results.hidden=true;
+ results.replaceChildren();
+ if(!query)return;
  const exact=rooms.find(([code])=>normalizeRoom(code)===query);
  const terms=query.split(/\s+/).filter(Boolean);
- let matches=exact ? [exact] : query ? rooms.filter(([code,title,words])=>{
+ let matches=exact ? [exact] : rooms.filter(([code,title,words])=>{
   const hay=normalizeRoom(code+' '+title+' '+words);
   return terms.every(term=>hay.includes(term));
- }) : rooms.filter(row=>row[3]>0).sort((a,b)=>a[3]-b[3]);
+ });
+ const map=mapController();
+ if(map && !exact){
+  const mapQuery=query.replace(/-2$/,'');
+  const knownCodes=new Set(matches.map(([code])=>normalizeRoom(code)));
+  for(const room of map.searchRooms(mapQuery)){
+   if(!room.code || !map.hasRoom(room.code))continue;
+   if(query.endsWith('-2') && normalizeRoom(room.code)!==mapQuery)continue;
+   const code=room.code+'-2';
+   const key=normalizeRoom(code);
+   if(knownCodes.has(key))continue;
+   knownCodes.add(key);
+   matches.push([code,room.title,'',0,null]);
+  }
+ }
  const liveRooms=new Map();
- if(query&&query.length<=40){
+ if(query.length<=40){
   try{
    const result=await api('rooms?query='+encodeURIComponent(query));
    if(request!==roomRequest)return;
@@ -214,11 +233,17 @@ async function searchRooms(){
    if(request!==roomRequest)return;
   }
  }
- $('#roomHeading').textContent=query?'Результаты поиска':'Важные места';
- $('#roomList').replaceChildren(...matches.map(([code,title,words,rank,source])=>{
+ results.hidden=false;
+ results.replaceChildren(...matches.map(([code,title,words,rank,source])=>{
   const row=document.createElement('div');row.className='place';
   const num=document.createElement('b');num.textContent=code;
-  const label=document.createElement('div');label.textContent=title;
+  const label=document.createElement('div');
+  label.className='place-info';
+  const name=document.createElement('span');
+  name.className='place-name';
+  name.textContent=title;
+  label.append(name);
+  row.append(num,label);
   if(source){const a=document.createElement('a');a.textContent='Страница ВлГУ';a.href=source;a.target='_blank';a.rel='noopener';label.append(a);}
   const live=liveRooms.get(normalizeRoom(code));
   if(live?.floor!=null){
@@ -231,12 +256,13 @@ async function searchRooms(){
    button.type='button';
    button.className='chip';
    button.textContent='Показать на карте';
+   button.setAttribute('aria-label','Показать '+title+' ('+code+') на карте');
    button.onclick=()=>showRoomOnMap(code,live?.floor_id);
    label.append(button);
   }
-  row.append(num,label);return row;
+  return row;
  }));
- if(!matches.length)$('#roomList').textContent='Совпадений пока нет. Попробуй номер или сокращение кафедры.';
+ if(!matches.length)results.textContent='Совпадений пока нет. Попробуй номер или сокращение кафедры.';
 }
 let floorRequest=0;
 async function loadFloor(id,roomCode){
@@ -299,8 +325,19 @@ document.body.addEventListener('click',event=>{
 $('#roomSearch').oninput=()=>{
  floorRequest++;
  $('#floorContent').replaceChildren();
+ $('#mapStatus').hidden=true;
+ $('#roomResults').replaceChildren();
  searchRooms();
-};searchRooms();tab('schedule');
+};
+$('#roomSearch').onkeydown=event=>{
+ if(event.key!=='Enter')return;
+ const firstResult=$('#roomResults button');
+ if(firstResult){
+  event.preventDefault();
+  firstResult.click();
+ }
+};
+searchRooms();tab('schedule');
 async function render(){
  const request=++scheduleRequest;
  $('#setup').hidden=Boolean(study);
@@ -399,3 +436,4 @@ async function initialize(){
 }
 $('#retryStartup').onclick=initialize;
 initialize();
+
