@@ -1,4 +1,5 @@
 """Проверка редактора на отдельном контуре с группой CI-5 и кабинетами CI-A, CI-B."""
+
 import os
 from urllib.request import urlopen
 import json
@@ -33,7 +34,9 @@ def main():
         page.locator("#lessonFields_room_ids").select_option(label="CI-B")
         page.get_by_role("button", name="Изменить только кабинет").click()
         expect(page.get_by_role("status")).to_contain_text("Кабинет изменён")
-        with urlopen(url + "/api/v1/schedule?group_id=1&date_from=2026-09-01&date_to=2026-09-01") as response:
+        with urlopen(
+            url + "/api/v1/schedule?group_id=1&date_from=2026-09-01&date_to=2026-09-01"
+        ) as response:
             lesson = json.load(response)["days"][0]["lessons"][0]
         assert lesson["classrooms"] == "CI-B" and lesson["room_ids"] == [2]
         student.reload()

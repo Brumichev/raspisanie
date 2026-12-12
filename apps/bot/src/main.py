@@ -57,16 +57,20 @@ async def fallback(message: Message) -> None:
 async def run() -> None:
     token = os.environ.get("TELEGRAM_BOT_TOKEN", "").strip()
     if not token:
-        raise RuntimeError("Не задан TELEGRAM_BOT_TOKEN. Создай бота через @BotFather и добавь токен в .env.")
+        raise RuntimeError(
+            "Не задан TELEGRAM_BOT_TOKEN. Создай бота через @BotFather и добавь токен в .env."
+        )
     webapp_url = get_webapp_url()
     bot = Bot(token=token)
     dispatcher = Dispatcher()
     dispatcher.include_router(router)
     try:
-        await bot.set_my_commands([
-            BotCommand(command="start", description="Начать работу"),
-            BotCommand(command="schedule", description="Открыть расписание"),
-        ])
+        await bot.set_my_commands(
+            [
+                BotCommand(command="start", description="Начать работу"),
+                BotCommand(command="schedule", description="Открыть расписание"),
+            ]
+        )
         await bot.set_chat_menu_button(
             menu_button=MenuButtonWebApp(text="Расписание", web_app=WebAppInfo(url=webapp_url))
         )

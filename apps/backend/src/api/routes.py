@@ -13,10 +13,24 @@ logger = logging.getLogger(__name__)
 
 
 def database_error(error: Exception) -> HTTPException:
-    logger.error("Database error: %s (SQLSTATE %s)", type(error).__name__, getattr(error, "sqlstate", None))
+    logger.error(
+        "Database error: %s (SQLSTATE %s)", type(error).__name__, getattr(error, "sqlstate", None)
+    )
     if isinstance(error, (DatabaseNotConfigured, InterfaceError, OperationalError, UndefinedTable)):
-        return HTTPException(status_code=503, detail={"code": "database_unavailable", "message": "База расписания временно недоступна."})
-    return HTTPException(status_code=500, detail={"code": "database_query_failed", "message": "Сервер не смог получить данные расписания."})
+        return HTTPException(
+            status_code=503,
+            detail={
+                "code": "database_unavailable",
+                "message": "База расписания временно недоступна.",
+            },
+        )
+    return HTTPException(
+        status_code=500,
+        detail={
+            "code": "database_query_failed",
+            "message": "Сервер не смог получить данные расписания.",
+        },
+    )
 
 
 @router.get("/health")
@@ -33,7 +47,9 @@ def health():
 def courses():
     try:
         with connection() as conn:
-            rows = conn.execute("SELECT DISTINCT course FROM student_groups ORDER BY course").fetchall()
+            rows = conn.execute(
+                "SELECT DISTINCT course FROM student_groups ORDER BY course"
+            ).fetchall()
     except (PsycopgError, DatabaseNotConfigured) as error:
         raise database_error(error) from None
     return {"items": [{"course": row["course"]} for row in rows]}
@@ -46,7 +62,8 @@ def directions(course: int = Query(ge=1, le=5)):
             rows = conn.execute(
                 """SELECT DISTINCT p.id, p.code, COALESCE(p.name, p.code) AS name, p.education_level
                    FROM programs p JOIN student_groups g ON g.program_id = p.id
-                   WHERE g.course = %s ORDER BY name""", (course,)
+                   WHERE g.course = %s ORDER BY name""",
+                (course,),
             ).fetchall()
     except (PsycopgError, DatabaseNotConfigured) as error:
         raise database_error(error) from None
@@ -54,7 +71,9 @@ def directions(course: int = Query(ge=1, le=5)):
 
 
 @router.get("/api/v1/groups")
-def groups(course: int = Query(ge=1, le=5), direction_id: Optional[int] = Query(default=None, ge=1)):
+def groups(
+    course: int = Query(ge=1, le=5), direction_id: Optional[int] = Query(default=None, ge=1)
+):
     sql = """SELECT g.id, g.name, g.course, p.id AS direction_id, p.code AS direction_code,
                     COALESCE(p.name, p.code) AS direction_name, p.education_level
              FROM student_groups g JOIN programs p ON p.id = g.program_id
@@ -77,7 +96,8 @@ def lessons_for_date(conn, group_id: int, target: date, subgroup: Optional[int])
         """SELECT w.semester_id, w.week_number, w.week_type FROM academic_weeks w
            JOIN semesters s ON s.id = w.semester_id
            WHERE %s BETWEEN w.date_from AND w.date_to AND %s BETWEEN s.date_from AND s.date_to
-           ORDER BY w.week_number, w.semester_id LIMIT 1""", (target, target)
+           ORDER BY w.week_number, w.semester_id LIMIT 1""",
+        (target, target),
     ).fetchone()
     if week is None:
         return None, []
@@ -105,7 +125,16 @@ def lessons_for_date(conn, group_id: int, target: date, subgroup: Optional[int])
              AND (%s::integer IS NULL OR se.subgroup IS NULL OR se.subgroup = %s)
            GROUP BY se.id, lt.start_time, lt.end_time, s.name, ty.code, ty.name
            ORDER BY se.lesson_number, COALESCE(se.subgroup, 0), se.id""",
-        (group_id, week["semester_id"], target.isoweekday(), week["week_number"], week["week_number"], week["week_type"], subgroup, subgroup)
+        (
+            group_id,
+            week["semester_id"],
+            target.isoweekday(),
+            week["week_number"],
+            week["week_number"],
+            week["week_type"],
+            subgroup,
+            subgroup,
+        ),
     ).fetchall()
     return week, rows
 
@@ -118,32 +147,52 @@ def schedule(
     subgroup: Optional[int] = Query(default=None, ge=1, le=2),
 ):
     if date_to < date_from:
-        raise HTTPException(status_code=422, detail={"code": "invalid_date_range", "message": "Дата окончания раньше даты начала."})
+        raise HTTPException(
+            status_code=422,
+            detail={"code": "invalid_date_range", "message": "Дата окончания раньше даты начала."},
+        )
     if (date_to - date_from).days > 13:
-        raise HTTPException(status_code=422, detail={"code": "date_range_too_large", "message": "За один запрос можно получить не более 14 дней."})
+        raise HTTPException(
+            status_code=422,
+            detail={
+                "code": "date_range_too_large",
+                "message": "За один запрос можно получить не более 14 дней.",
+            },
+        )
     try:
         with connection() as conn:
             group = conn.execute(
                 """SELECT g.id, g.name, g.course, p.code AS direction_code,
                           COALESCE(p.name, p.code) AS direction_name
-                   FROM student_groups g JOIN programs p ON p.id = g.program_id WHERE g.id = %s""", (group_id,)
+                   FROM student_groups g JOIN programs p ON p.id = g.program_id WHERE g.id = %s""",
+                (group_id,),
             ).fetchone()
             if group is None:
-                raise HTTPException(status_code=404, detail={"code": "group_not_found", "message": "Группа не найдена."})
+                raise HTTPException(
+                    status_code=404,
+                    detail={"code": "group_not_found", "message": "Группа не найдена."},
+                )
             days = []
             current = date_from
             while current <= date_to:
                 week, rows = lessons_for_date(conn, group_id, current, subgroup)
-                days.append({
-                    "date": current.isoformat(),
-                    "academic_week": week["week_number"] if week else None,
-                    "week_type": week["week_type"] if week else None,
-                    "lessons": [dict(row) for row in rows],
-                })
+                days.append(
+                    {
+                        "date": current.isoformat(),
+                        "academic_week": week["week_number"] if week else None,
+                        "week_type": week["week_type"] if week else None,
+                        "lessons": [dict(row) for row in rows],
+                    }
+                )
                 current += timedelta(days=1)
     except (PsycopgError, DatabaseNotConfigured) as error:
         raise database_error(error) from None
-    return {"group": group, "date_from": date_from.isoformat(), "date_to": date_to.isoformat(), "days": days}
+    return {
+        "group": group,
+        "date_from": date_from.isoformat(),
+        "date_to": date_to.isoformat(),
+        "days": days,
+    }
 
 
 @router.get("/api/v1/rooms")
@@ -157,7 +206,8 @@ def rooms(query: str = Query(min_length=1, max_length=40)):
                    FROM classrooms c LEFT JOIN floors f ON f.id = c.floor_id
                    LEFT JOIN buildings b ON b.id = f.building_id
                    WHERE c.code ILIKE %s OR c.room_number ILIKE %s
-                   ORDER BY b.name, f.number, c.code LIMIT 50""", (search, search)
+                   ORDER BY b.name, f.number, c.code LIMIT 50""",
+                (search, search),
             ).fetchall()
     except (PsycopgError, DatabaseNotConfigured) as error:
         raise database_error(error) from None
@@ -187,13 +237,18 @@ def floor_map(floor_id: int):
             floor = conn.execute(
                 """SELECT f.id, f.number, f.plan_path, f.plan_width, f.plan_height,
                           b.id AS building_id, b.name AS building, b.address
-                   FROM floors f JOIN buildings b ON b.id = f.building_id WHERE f.id = %s""", (floor_id,)
+                   FROM floors f JOIN buildings b ON b.id = f.building_id WHERE f.id = %s""",
+                (floor_id,),
             ).fetchone()
             if floor is None:
-                raise HTTPException(status_code=404, detail={"code": "floor_not_found", "message": "Этаж не найден."})
+                raise HTTPException(
+                    status_code=404,
+                    detail={"code": "floor_not_found", "message": "Этаж не найден."},
+                )
             rooms = conn.execute(
                 """SELECT id, code, room_number, map_x, map_y FROM classrooms
-                   WHERE floor_id = %s ORDER BY code""", (floor_id,)
+                   WHERE floor_id = %s ORDER BY code""",
+                (floor_id,),
             ).fetchall()
     except (PsycopgError, DatabaseNotConfigured) as error:
         raise database_error(error) from None

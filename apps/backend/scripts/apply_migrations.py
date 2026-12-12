@@ -1,4 +1,5 @@
 """Применяет SQL-миграции перед запуском API."""
+
 import os
 from pathlib import Path
 
