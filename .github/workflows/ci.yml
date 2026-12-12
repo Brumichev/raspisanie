@@ -34,10 +34,10 @@ jobs:
           node --check apps/miniapp/src/app.js
           cd apps/bot
           MINIAPP_URL=https://example.org python -c "from src.main import main_keyboard, get_webapp_url; assert main_keyboard(get_webapp_url()).keyboard[0][0].web_app.url == 'https://example.org'"
-      - name: Модульные тесты административной панели
+      - name: Модульные тесты приложения
         env:
-          PYTHONPATH: apps/backend
-        run: python -m unittest discover -s apps/backend/tests -p test_admin_extended.py -v
+          PYTHONPATH: apps/backend:apps/backend/tests
+        run: python -m unittest -v test_admin_extended test_public_routes test_bot
       - name: Интеграционный тест административной панели
         env:
           PYTHONPATH: apps/backend
@@ -81,3 +81,6 @@ jobs:
           python -m playwright install chromium --with-deps
           ADMIN_TEST_URL=http://localhost python tests/e2e/admin_room.py
           test "$(curl -sS -o /dev/null -w '%{http_code}' -X PUT -H "Authorization: Bearer $ADMIN_TOKEN" -H 'Content-Type: application/json' -d "$payload" "$url")" = 409
+
+
+
