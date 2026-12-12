@@ -1,12 +1,15 @@
 import inspect
+import os
 import unittest
 from datetime import date
 from typing import Annotated
 from unittest.mock import MagicMock, patch
 
+import psycopg
 from fastapi import HTTPException
 from pydantic import TypeAdapter, ValidationError
 from src.api import routes
+from src.infrastructure import database
 from src.infrastructure.database import DatabaseNotConfigured
 
 
@@ -128,3 +131,68 @@ class PublicRoutesTests(unittest.TestCase):
             routes.health()
         self.assertEqual(error.exception.status_code, 503)
         self.assertNotIn("private configuration", str(error.exception.detail))
+
+    def test_directions_use_course_filter(self):
+        self.cursor.fetchall.return_value = [{"id": 4, "code": "CI"}]
+        self.assertEqual(routes.directions(5), {"items": [{"id": 4, "code": "CI"}]})
+        self.assertEqual(self.conn.execute.call_args.args[1], (5,))
+
+    def test_floors_return_available_floors(self):
+        self.cursor.fetchall.return_value = [{"id": 1, "number": 1, "room_count": 10}]
+        self.assertEqual(routes.floors(), {"items": [{"id": 1, "number": 1, "room_count": 10}]})
+
+    def test_miniapp_returns_groups_and_weeks(self):
+        groups = [{"id": 1, "name": "CI-5", "course": 5}]
+        weeks = [{"week_number": 1, "week_type": "числитель"}]
+        self.cursor.fetchall.side_effect = [groups, weeks]
+        self.assertEqual(routes.miniapp_configuration(), {"groups": groups, "weeks": weeks})
+
+    def test_unexpected_database_error_hides_details(self):
+        error = routes.database_error(psycopg.DataError("private data"))
+        self.assertEqual(error.status_code, 500)
+        self.assertNotIn("private data", str(error.detail))
+
+
+class DatabaseConnectionTests(unittest.TestCase):
+    def test_missing_database_url(self):
+        with patch.dict(os.environ, {"DATABASE_URL": ""}):
+            with self.assertRaises(DatabaseNotConfigured), database.connection():
+                self.fail("Соединение не должно быть открыто")
+
+    def test_direct_connection_closed_after_error(self):
+        with (
+            patch.dict(os.environ, {"DATABASE_URL": "postgresql://test/local"}),
+            patch.object(database, "_pool", None),
+            patch.object(database.psycopg, "connect") as connect,
+        ):
+            with self.assertRaises(ValueError), database.connection():
+                raise ValueError("Ошибка запроса")
+            connect.return_value.close.assert_called_once()
+
+    def test_invalid_database_url(self):
+        with (
+            patch.dict(os.environ, {"DATABASE_URL": "invalid"}),
+            patch.object(database, "_pool", None),
+            patch.object(database.psycopg, "connect", side_effect=psycopg.ProgrammingError),
+        ):
+            with self.assertRaises(DatabaseNotConfigured), database.connection():
+                self.fail("Некорректный URL принят")
+
+    def test_pool_reused_and_closed(self):
+        with (
+            patch.dict(os.environ, {"DATABASE_URL": "postgresql://test/local"}),
+            patch.object(database, "ConnectionPool") as factory,
+            patch.object(database.psycopg, "connect") as connect,
+        ):
+            pool = factory.return_value
+            expected = pool.connection.return_value.__enter__.return_value
+            with database.database_pool():
+                with database.connection() as conn:
+                    self.assertIs(conn, expected)
+                with database.connection() as conn:
+                    self.assertIs(conn, expected)
+                self.assertEqual(pool.connection.call_count, 2)
+                connect.assert_not_called()
+            pool.open.assert_called_once()
+            pool.close.assert_called_once()
+            self.assertIsNone(database._pool)
