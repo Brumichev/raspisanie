@@ -1,0 +1,63 @@
+services:
+  database:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-raspisanie}
+      POSTGRES_USER: ${POSTGRES_USER:-raspisanie}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}
+      TZ: Europe/Moscow
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-raspisanie} -d ${POSTGRES_DB:-raspisanie}"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+
+  api:
+    image: raspisanie-api:${RELEASE_TAG:?Set RELEASE_TAG}
+    restart: unless-stopped
+    environment:
+      PGHOST: database
+      PGUSER: ${POSTGRES_USER:-raspisanie}
+      PGDATABASE: ${POSTGRES_DB:-raspisanie}
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+      DATABASE_URL: "connect_timeout=5"
+      ADMIN_TOKEN: ${ADMIN_TOKEN:?Set ADMIN_TOKEN}
+    ports:
+      - "127.0.0.1:${API_PORT:?Set API_PORT}:8000"
+    depends_on:
+      database:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 10s
+
+  admin:
+    image: raspisanie-admin:${RELEASE_TAG:?Set RELEASE_TAG}
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${ADMIN_PORT:?Set ADMIN_PORT}:80"
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1/api/v1/courses"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+
+  bot:
+    profiles: ["bot"]
+    image: raspisanie-bot:${RELEASE_TAG:?Set RELEASE_TAG}
+    restart: unless-stopped
+    environment:
+      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
+      MINIAPP_URL: ${MINIAPP_URL:-}
+
+volumes:
+  postgres_data:
