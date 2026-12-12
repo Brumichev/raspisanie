@@ -1,0 +1,20 @@
+name: Качество Python-кода
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  ruff:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Установка Ruff
+        run: python -m pip install ruff==0.11.13
+      - name: Статический анализ
+        run: ruff check .
+      - name: Проверка форматирования существующего кода
+        continue-on-error: true
+        run: ruff format --check .
