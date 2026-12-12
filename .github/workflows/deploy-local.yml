@@ -1,0 +1,83 @@
+name: Локальное внедрение
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: raspisanie-local-deployment
+  cancel-in-progress: false
+defaults:
+  run:
+    shell: pwsh
+env:
+  DEPLOY_DIR: 'C:\raspisanie-deploy'
+  RELEASE_TAG: ${{ github.sha }}
+jobs:
+  build:
+    name: 1 Сборка и модульные тесты
+    if: github.ref == 'refs/heads/main'
+    runs-on: [self-hosted, Windows, X64, raspisanie-local]
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Проверки и сборка образов
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          python -m pip install ./apps/backend ./apps/bot ruff==0.11.13
+          python -m ruff check .
+          python -m ruff format --check .
+          node --check apps/miniapp/src/app.js
+          $env:PYTHONPATH = 'apps/backend;apps/backend/tests'
+          python -m unittest -v test_admin_extended test_public_routes test_bot
+          docker build -f apps/backend/Dockerfile -t "raspisanie-api:${env:RELEASE_TAG}" .
+          docker build -f apps/admin/Dockerfile -t "raspisanie-admin:${env:RELEASE_TAG}" .
+          docker build -f apps/bot/Dockerfile -t "raspisanie-bot:${env:RELEASE_TAG}" .
+  staging:
+    name: 2 Развёртывание Staging
+    needs: build
+    runs-on: [self-hosted, Windows, X64, raspisanie-local]
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: ./infra/deploy-local.ps1 -Stage Staging
+  e2e:
+    name: 3 Сквозные тесты на Staging
+    needs: staging
+    runs-on: [self-hosted, Windows, X64, raspisanie-local]
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          python -m pip install playwright
+          python -m playwright install chromium
+          ./infra/deploy-local.ps1 -Stage Test
+  production:
+    name: 4 Развёртывание Production
+    needs: e2e
+    runs-on: [self-hosted, Windows, X64, raspisanie-local]
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: ./infra/deploy-local.ps1 -Stage Production
