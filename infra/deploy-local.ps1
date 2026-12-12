@@ -63,6 +63,18 @@ if ($Stage -eq 'Test') {
 $state = Join-Path $deployDir 'production-release.txt'
 $previous = if (Test-Path -LiteralPath $state) { (Get-Content -Raw $state).Trim() } else { '' }
 $desired = $env:RELEASE_TAG
+$previousState = Join-Path $deployDir 'production-previous.txt'
+if ($previous -match '^[a-f0-9]{40}$' -and $previous -ne $desired) {
+    $backupDir = Join-Path $deployDir 'backups'
+    New-Item -ItemType Directory -Force -Path $backupDir | Out-Null
+    $stamp = Get-Date -Format 'yyyyMMdd-HHmmss'
+    $backupFile = Join-Path $backupDir "production-$stamp-$($previous.Substring(0, 8)).dump"
+    docker @compose exec -T database pg_dump -U raspisanie -d raspisanie_production -Fc -f /tmp/production-backup.dump
+    docker @compose exec -T database pg_restore --list /tmp/production-backup.dump | Out-Null
+    docker @compose cp database:/tmp/production-backup.dump $backupFile
+    if ((Get-Item -LiteralPath $backupFile).Length -le 0) { throw 'Резервная копия пуста' }
+    docker @compose exec -T database rm /tmp/production-backup.dump
+}
 try {
     docker @compose up -d --no-build --wait --wait-timeout 180 database api admin
     if (@((Invoke-RestMethod "$api/api/v1/courses").items).Count -eq 0) {
@@ -72,6 +84,9 @@ try {
         docker @compose exec -T api python /app/apps/backend/scripts/import_sqlite.py --source /tmp/schedule_ready.db --only-if-empty
     }
     if (@((Invoke-RestMethod "$api/api/v1/courses").items).Count -eq 0) { throw 'Расписание не загружено' }
+    if ($previous -match '^[a-f0-9]{40}$' -and $previous -ne $desired) {
+        $previous | Set-Content -LiteralPath $previousState -Encoding ascii
+    }
     $desired | Set-Content -LiteralPath $state -Encoding ascii
 } catch {
     if ($previous -match '^[a-f0-9]{40}$' -and $previous -ne $desired) {
