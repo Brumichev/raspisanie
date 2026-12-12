@@ -23,6 +23,25 @@ def main():
         student.get_by_role("button", name="Сохранить", exact=True).click()
         expect(student.locator(".lesson-entry .room-links")).to_contain_text("CI-A")
 
+        # Проверка учебного расписания и сохранения выбора группы.
+        student.locator("#weekMode").click()
+        expect(student.locator("#weekMode")).to_have_attribute("aria-pressed", "true")
+        expect(student.locator(".lesson-entry .room-links")).to_contain_text("CI-A")
+        student.locator("#dayMode").click()
+        expect(student.locator("#dayMode")).to_have_attribute("aria-pressed", "true")
+        student.reload()
+        expect(student.locator("#studyGroup")).to_contain_text("CI-5")
+        expect(student.locator(".lesson-entry .room-links")).to_contain_text("CI-A")
+
+        # Поиск существующего помещения и переход к его отметке на карте.
+        student.locator('[data-tab="map"]').click()
+        student.locator("#roomSearch").fill("402-2")
+        student.locator("#roomResults .place").filter(has_text="402-2").click()
+        expect(student.frame_locator("#buildingMap").locator(".room.active")).to_contain_text("402")
+        student.locator("#roomSearch").fill("несуществующийкабинет")
+        expect(student.locator("#roomResults")).to_contain_text("Совпадений пока нет")
+        student.locator('[data-tab="schedule"]').click()
+
         page = browser.new_page()
         page.goto(url)
         page.get_by_label("Ключ администратора").fill(os.environ["ADMIN_TOKEN"])
