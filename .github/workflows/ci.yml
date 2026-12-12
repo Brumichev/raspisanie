@@ -34,6 +34,14 @@ jobs:
           node --check apps/miniapp/src/app.js
           cd apps/bot
           MINIAPP_URL=https://example.org python -c "from src.main import main_keyboard, get_webapp_url; assert main_keyboard(get_webapp_url()).keyboard[0][0].web_app.url == 'https://example.org'"
+      - name: Модульные тесты административной панели
+        env:
+          PYTHONPATH: apps/backend
+        run: python -m unittest discover -s apps/backend/tests -p test_admin_extended.py -v
+      - name: Интеграционный тест административной панели
+        env:
+          PYTHONPATH: apps/backend
+        run: TEST_DATABASE_URL="$DATABASE_URL" python -m unittest discover -s apps/backend/tests -p test_admin_integration.py -v
       - name: Проверка запуска API и Mini App
         run: |
           python apps/backend/scripts/apply_migrations.py

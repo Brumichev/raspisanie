@@ -26,12 +26,13 @@ def main():
         page.goto(url)
         page.get_by_label("Ключ администратора").fill(os.environ["ADMIN_TOKEN"])
         page.get_by_role("button", name="Войти").click()
-        page.get_by_label("Группа").select_option(label="CI-5")
-        page.get_by_label("Дата занятия").fill("2026-09-01")
+        page.locator("#group").select_option(label="CI-5")
+        page.locator("#date").fill("2026-09-01")
         page.get_by_role("button", name="Показать пары").click()
-        page.get_by_label("Новый кабинет").select_option(label="CI-B")
-        page.get_by_role("button", name="Сохранить кабинет").click()
-        expect(page.get_by_role("status")).to_contain_text("Сохранено")
+        page.locator("#lesson").select_option("1")
+        page.locator("#lessonFields_room_ids").select_option(label="CI-B")
+        page.get_by_role("button", name="Изменить только кабинет").click()
+        expect(page.get_by_role("status")).to_contain_text("Кабинет изменён")
         with urlopen(url + "/api/v1/schedule?group_id=1&date_from=2026-09-01&date_to=2026-09-01") as response:
             lesson = json.load(response)["days"][0]["lessons"][0]
         assert lesson["classrooms"] == "CI-B" and lesson["room_ids"] == [2]
