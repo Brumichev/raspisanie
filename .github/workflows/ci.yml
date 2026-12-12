@@ -27,7 +27,7 @@ jobs:
         with:
           python-version: '3.12'
       - name: Установка зависимостей
-        run: python -m pip install ./apps/backend ./apps/bot
+        run: python -m pip install ./apps/backend ./apps/bot coverage==7.10.7
       - name: Проверка кода и кнопки Telegram
         run: |
           python -m compileall -q apps
@@ -37,7 +37,9 @@ jobs:
       - name: Модульные тесты приложения
         env:
           PYTHONPATH: apps/backend:apps/backend/tests
-        run: python -m unittest -v test_admin_extended test_public_routes test_bot
+        run: |
+          python -m coverage run --source=apps/backend/src,apps/bot/src -m unittest -v test_admin_extended test_public_routes test_bot
+          python -m coverage report -m
       - name: Интеграционный тест административной панели
         env:
           PYTHONPATH: apps/backend
