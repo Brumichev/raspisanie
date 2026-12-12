@@ -1,4 +1,5 @@
 import os
+from contextlib import asynccontextmanager
 from pathlib import Path
 
 from fastapi import FastAPI
@@ -7,8 +8,16 @@ from fastapi.staticfiles import StaticFiles
 
 from src.api.admin import router as admin_router, public_map_router
 from src.api.routes import router
+from src.infrastructure.database import database_pool
 
-app = FastAPI(title="Расписание ИИТЭ API", version="0.1.0")
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    with database_pool():
+        yield
+
+
+app = FastAPI(title="Расписание ИИТЭ API", version="0.1.0", lifespan=lifespan)
 origins = [
     item.strip()
     for item in os.environ.get("WEB_ORIGINS", "http://localhost:8080").split(",")
