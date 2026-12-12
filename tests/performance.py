@@ -68,9 +68,7 @@ def main():
         parser.error("Требуется HTTP(S)-адрес отдельного тестового стенда")
     scenarios = {
         "schedule": "/api/v1/schedule?"
-        + urlencode(
-            {"group_id": args.group_id, "date_from": args.date, "date_to": args.date}
-        ),
+        + urlencode({"group_id": args.group_id, "date_from": args.date, "date_to": args.date}),
         "room": "/api/v1/rooms?" + urlencode({"query": args.room}),
     }
     results = [
