@@ -8,4 +8,4 @@ select = ["E9", "F63", "F7", "F82"]
 [format]
 quote-style = "double"
 indent-style = "space"
-line-ending = "lf"
+line-ending = "auto"
