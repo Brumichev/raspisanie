@@ -7,6 +7,9 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel, Field, PositiveInt
 
 from src.api.routes import database_error
+from src.api.admin_service import (db, audit, Lesson, lesson_data, save_lesson, CATALOGS, LABELS, catalog_fields, catalog_values, map_project, MapRoom)
+from psycopg import sql
+from psycopg.types.json import Jsonb
 from src.infrastructure.database import DatabaseNotConfigured, connection
 
 
@@ -38,7 +41,7 @@ def room_choices():
 @router.put("/lessons/{lesson_id}/room")
 def change_room(lesson_id: int, change: RoomChange):
     try:
-        with connection() as conn, conn.transaction():
+        with db(write=True) as conn:
             lesson = conn.execute(
                 "SELECT * FROM schedule_entries WHERE id = %s AND is_active FOR UPDATE", (lesson_id,)
             ).fetchone()
@@ -76,6 +79,120 @@ def change_room(lesson_id: int, change: RoomChange):
             conn.execute("INSERT INTO schedule_classrooms (schedule_entry_id, classroom_id) VALUES (%s, %s)",
                          (lesson_id, change.room_id))
             conn.execute("UPDATE schedule_entries SET classroom_id = %s WHERE id = %s", (change.room_id, lesson_id))
+            audit(conn, "Изменение кабинета", "Занятие", lesson_id)
             return {"room": room["code"]}
     except (psycopg.Error, DatabaseNotConfigured) as error:
         raise database_error(error) from None
+
+
+@router.get("/catalogs")
+def catalogs():
+    return {"items": [{"id": name, "name": LABELS[name], "fields": list(fields)} for name, fields in CATALOGS.items()]}
+
+
+@router.get("/choices")
+def choices():
+    with db() as conn:
+        result = {name: conn.execute(sql.SQL("SELECT * FROM {} ORDER BY id").format(sql.Identifier(name))).fetchall()
+                  for name in CATALOGS}
+        for name in ("semesters", "floors", "buildings"):
+            result[name] = conn.execute(sql.SQL("SELECT * FROM {} ORDER BY id").format(sql.Identifier(name))).fetchall()
+        return result
+
+
+@router.get("/lessons/{lesson_id}")
+def get_lesson(lesson_id: int):
+    with db() as conn:
+        return lesson_data(conn, lesson_id)
+
+
+@router.post("/lessons", status_code=201)
+def create_lesson(data: Lesson):
+    with db(write=True) as conn:
+        return save_lesson(conn, data)
+
+
+@router.put("/lessons/{lesson_id}")
+def update_lesson(lesson_id: int, data: Lesson):
+    with db(write=True) as conn:
+        return save_lesson(conn, data, lesson_id)
+
+
+@router.delete("/lessons/{lesson_id}")
+def delete_lesson(lesson_id: int):
+    with db(write=True) as conn:
+        lesson_data(conn, lesson_id)
+        conn.execute("UPDATE schedule_entries SET is_active=false WHERE id=%s", (lesson_id,))
+        audit(conn, "Удаление", "Занятие", lesson_id)
+        return {"id": lesson_id}
+
+
+@router.get("/catalogs/{name}")
+def get_catalog(name: str):
+    catalog_fields(name)
+    with db() as conn:
+        return {"items": conn.execute(sql.SQL("SELECT * FROM {} ORDER BY id").format(sql.Identifier(name))).fetchall()}
+
+
+@router.post("/catalogs/{name}", status_code=201)
+def add_catalog(name: str, data: dict):
+    fields, values = catalog_values(name, data)
+    with db(write=True) as conn:
+        row = conn.execute(sql.SQL("INSERT INTO {} ({}) VALUES ({}) RETURNING id").format(
+            sql.Identifier(name), sql.SQL(",").join(map(sql.Identifier, fields)),
+            sql.SQL(",").join([sql.Placeholder() for _ in fields])), values).fetchone()
+        audit(conn, "Добавление", LABELS[name], row["id"])
+        return row
+
+
+@router.put("/catalogs/{name}/{record_id}")
+def update_catalog(name: str, record_id: int, data: dict):
+    fields, values = catalog_values(name, data)
+    with db(write=True) as conn:
+        row = conn.execute(sql.SQL("UPDATE {} SET {} WHERE id=%s RETURNING id").format(
+            sql.Identifier(name), sql.SQL(",").join(sql.SQL("{}=%s").format(sql.Identifier(f)) for f in fields)),
+            values + [record_id]).fetchone()
+        if not row:
+            raise HTTPException(404, "Запись не найдена")
+        audit(conn, "Редактирование", LABELS[name], record_id)
+        return row
+
+
+@router.delete("/catalogs/{name}/{record_id}")
+def delete_catalog(name: str, record_id: int):
+    catalog_fields(name)
+    with db(write=True) as conn:
+        row = conn.execute(sql.SQL("DELETE FROM {} WHERE id=%s RETURNING id").format(sql.Identifier(name)),
+                           (record_id,)).fetchone()
+        if not row:
+            raise HTTPException(404, "Запись не найдена")
+        audit(conn, "Удаление", LABELS[name], record_id)
+        return row
+
+
+@router.put("/map/{item_id}")
+def edit_map(item_id: str, data: MapRoom):
+    with db(write=True) as conn:
+        project = map_project(conn)
+        if not any(i["id"] == item_id and i["type"] == "room" for f in project["floors"] for i in f["items"]):
+            raise HTTPException(404, "Помещение на карте не найдено")
+        conn.execute("""INSERT INTO admin_map_items (item_id,data) VALUES (%s,%s)
+                        ON CONFLICT (item_id) DO UPDATE SET data=EXCLUDED.data""",
+                     (item_id, Jsonb(data.model_dump())))
+        audit(conn, "Редактирование", "Карта", item_id)
+        return {"id": item_id}
+
+
+@router.get("/audit")
+def audit_log():
+    with db() as conn:
+        return {"items": conn.execute("SELECT * FROM admin_audit ORDER BY id DESC LIMIT 200").fetchall()}
+
+
+public_map_router = APIRouter()
+
+
+@public_map_router.get("/api/v1/building-map")
+def building_map():
+    with db() as conn:
+        return map_project(conn)

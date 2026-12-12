@@ -177,19 +177,16 @@ function applyMapRoom(){
  status.hidden=false;
  if(liveFloorId)loadFloor(liveFloorId,code);
 }
-$('#buildingMap').addEventListener('load',()=>{
+function onMapReady(){
  const map=mapController();
- if(!map){
-  const status=$('#mapStatus');
-  status.textContent='Не удалось открыть карту корпуса.';
-  status.hidden=false;
-  return;
- }
+ if(!map)return;
  map.setTheme(document.body.classList.contains('dark')?'dark':'light');
  const hadSelection=Boolean(pendingMapRoom);
  applyMapRoom();
  if(!hadSelection)searchRooms();
-});
+}
+$('#buildingMap').addEventListener('load',onMapReady);
+$('#buildingMap').addEventListener('map-ready',onMapReady);
 let roomRequest=0;
 async function searchRooms(){
  const request=++roomRequest;

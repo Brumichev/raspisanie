@@ -1,86 +1,44 @@
-const field = id => document.getElementById(id);
-let token = '';
-let lessons = [];
-let groupRequest = 0;
-let scheduleRequest = 0;
-const statusLine = field('status');
-async function request(path, options = {}) {
-  const headers = path.startsWith('/api/admin/') ? {Authorization: 'Bearer ' + token} : {};
-  if (options.body) headers['Content-Type'] = 'application/json';
-  const response = await fetch(path, {...options, headers, cache: 'no-store'});
-  const data = await response.json();
-  if (!response.ok) throw Error(data.detail?.message || (typeof data.detail === 'string' ? data.detail : 'Ошибка запроса'));
-  return data;
-}
-function options(id, items, label) {
-  field(id).replaceChildren(...items.map(item => new Option(label(item), item.id)));
-}
-function invalidate() {
-  scheduleRequest++;
-  field('edit').hidden = true;
-  statusLine.textContent = '';
-}
-async function groups() {
-  invalidate();
-  const sequence = ++groupRequest;
-  field('group').replaceChildren();
-  const data = await request('/api/v1/groups?course=' + field('course').value);
-  if (sequence === groupRequest) options('group', data.items, item => item.name);
-}
-function showRoom() {
-  const lesson = lessons.find(item => item.id === Number(field('lesson').value));
-  field('current').textContent = 'Сейчас: ' + (lesson.classrooms || 'кабинет не указан');
-  field('room').value = lesson.room_ids.length === 1 ? String(lesson.room_ids[0]) : '';
-}
-async function schedule() {
-  invalidate();
-  const sequence = scheduleRequest;
-  const day = field('date').value;
-  const params = new URLSearchParams({group_id:field('group').value, date_from:day, date_to:day});
-  const data = await request('/api/v1/schedule?' + params);
-  if (sequence !== scheduleRequest) return;
-  lessons = data.days[0].lessons;
-  options('lesson', lessons, item => item.lesson_number + ' пара · ' + item.subject + (item.subgroup ? ' · подгруппа ' + item.subgroup : '') + ' · ' + (item.teachers || 'без преподавателя'));
-  if (!lessons.length) { statusLine.textContent = 'На этот день пар нет.'; return; }
-  showRoom();
-  field('edit').hidden = false;
-}
-function listen(id, event, action) {
-  field(id).addEventListener(event, async e => {
-    e.preventDefault();
-    const button = e.submitter;
-    if (button) button.disabled = true;
-    try { await action(); } catch (error) { statusLine.textContent = error.message; }
-    finally { if (button) button.disabled = false; }
-  });
-}
-listen('login', 'submit', async () => {
-  token = field('key').value;
-  const rooms = await request('/api/admin/rooms');
-  options('room', rooms.items, item => item.code);
-  const courses = await request('/api/v1/courses');
-  options('course', courses.items.map(item => ({id:item.course})), item => item.id);
-  const today = new Date();
-  field('date').value = new Date(today.getTime() - today.getTimezoneOffset()*60000).toISOString().slice(0,10);
-  if (courses.items.length) await groups();
-  field('key').value = '';
-  field('login').hidden = true;
-  field('lookup').hidden = false;
-  statusLine.textContent = courses.items.length ? '' : 'Сначала импортируйте расписание.';
-});
-listen('course','change',groups);
-listen('group','change',invalidate);
-listen('date','change',invalidate);
-listen('lookup','submit',schedule);
-listen('lesson','change',showRoom);
-listen('edit','submit',async () => {
-  const lesson = lessons.find(item => item.id === Number(field('lesson').value));
-  const roomId = Number(field('room').value);
-  const result = await request('/api/admin/lessons/' + lesson.id + '/room', {
-    method:'PUT', body:JSON.stringify({room_id:roomId, expected_rooms:lesson.room_ids})
-  });
-  lesson.room_ids = [roomId];
-  lesson.classrooms = result.room;
-  showRoom();
-  statusLine.textContent = 'Сохранено. Кабинет ' + result.room + ' доступен в расписании.';
-});
+const $=id=>document.getElementById(id);
+let token='', choices={}, lessons=[], currentLesson=null, catalogDefs=[], records=[], project;
+const names={semester_id:'Семестр',group_id:'Группа',subject_id:'Дисциплина',lesson_type_id:'Тип занятия',day_of_week:'День недели',lesson_number:'Пара',subgroup:'Подгруппа',week_from:'С недели',week_to:'По неделю',week_parity:'Тип недели',notes:'Примечание',teacher_ids:'Преподаватели',room_ids:'Кабинеты',name:'Название',full_name:'ФИО',code:'Код',education_level:'Уровень',course:'Курс',program_id:'Направление',floor_id:'Этаж',room_number:'Номер',title:'Название',note:'Примечание',x:'X',y:'Y'};
+const ref={semester_id:'semesters',group_id:'student_groups',subject_id:'subjects',lesson_type_id:'lesson_types',teacher_ids:'teachers',room_ids:'classrooms',program_id:'programs',floor_id:'floors'};
+const label=(r)=>r.full_name||r.name||r.code||[r.academic_year,r.semester_name].filter(Boolean).join(' ')||String(r.number??r.id);
+function select(id,items,blank=null){const el=$(id);el.replaceChildren(...(blank===null?[]:[new Option(blank,'')]),...items.map(r=>new Option(r.label??label(r),r.id)));return el}
+const range=(a,b)=>Array.from({length:b-a+1},(_,i)=>({id:i+a,label:String(i+a)}));
+function status(s){$('status').textContent=s}
+async function request(path,method='GET',body){const headers={};if(path.startsWith('/api/admin/'))headers.Authorization='Bearer '+token;if(body!==undefined)headers['Content-Type']='application/json';const r=await fetch(path,{method,headers,body:body===undefined?undefined:JSON.stringify(body),cache:'no-store'});const d=await r.json();if(!r.ok)throw Error(typeof d.detail==='string'?d.detail:d.detail?.message||JSON.stringify(d.detail));return d}
+function admin(path,method,body){return request('/api/admin/'+path,method,body)}
+function on(id,event,fn){$(id).addEventListener(event,async e=>{e.preventDefault();const b=e.submitter|| (e.currentTarget.tagName==='BUTTON'?e.currentTarget:null);if(b)b.disabled=true;try{await fn(e)}catch(err){status(err.message)}finally{if(b)b.disabled=false}})}
+function input(container,key,value,config={}){const l=document.createElement('label');l.textContent=names[key]||key;const el=document.createElement(config.items?'select':'input');el.id=container+'_'+key;el.dataset.key=key;if(config.items){el.multiple=!!config.multi;if(!config.multi&&config.optional)el.append(new Option('Не указано',''));for(const r of config.items)el.append(new Option(r.label??label(r),r.id));if(config.multi){for(const o of el.options)o.selected=(value||[]).map(String).includes(o.value)}else el.value=value??'';}else{el.type=config.numeric?'number':'text';if(config.numeric)el.step=config.step||'1';el.value=value??'';}el.dataset.numeric=config.numeric?'1':'';el.required=!config.optional&&!config.multi;l.append(el);$(container).append(l);return el}
+function read(container){return Object.fromEntries([...$(container).querySelectorAll('[data-key]')].map(el=>[el.dataset.key,el.multiple?[...el.selectedOptions].map(o=>Number(o.value)):el.value===''?null:el.dataset.numeric?Number(el.value):el.value]))}
+async function loadChoices(){choices=await admin('choices');const old=$('group').value;select('group',choices.student_groups);if(old&&choices.student_groups.some(r=>String(r.id)===old))$('group').value=old}
+function makeLesson(r){currentLesson=r.id?r:null;$('lessonTitle').textContent=r.id?'Редактирование занятия №'+r.id:'Новое занятие';$('lessonFields').replaceChildren();for(const k of ['semester_id','group_id','subject_id','lesson_type_id','day_of_week','lesson_number','subgroup','week_from','week_to','week_parity','notes','teacher_ids','room_ids']){let items=choices[ref[k]];if(k==='day_of_week')items=['Понедельник','Вторник','Среда','Четверг','Пятница'].map((label,i)=>({id:i+1,label}));if(k==='lesson_number')items=range(1,7);if(k==='subgroup')items=range(1,2);if(k==='week_parity')items=['числитель','знаменатель'].map(v=>({id:v,label:v}));input('lessonFields',k,r[k],{items,numeric:!['notes','week_parity'].includes(k),multi:k.endsWith('_ids'),optional:['lesson_type_id','subgroup','week_from','week_to','week_parity','notes'].includes(k)})}$('lessonForm').hidden=false;$('deleteLesson').hidden=!r.id;$('quickRoom').hidden=!r.id}
+async function getSchedule(){const d=$('date').value;const g=$('group').value;if(!g||!d)throw Error('Выберите группу и дату');const result=await request('/api/v1/schedule?'+new URLSearchParams({group_id:g,date_from:d,date_to:d}));lessons=result.days[0].lessons;select('lesson',lessons.map(r=>({id:r.id,label:r.lesson_number+' пара · '+r.subject+' · '+(r.teachers||'без преподавателя')+(r.subgroup?' · подгруппа '+r.subgroup:'')})),'Выберите занятие');$('lessonForm').hidden=true;status(lessons.length?'':'На этот день пар нет')}
+on('login','submit',async()=>{token=$('key').value;await loadChoices();catalogDefs=(await admin('catalogs')).items;select('catalogName',catalogDefs);$('key').value='';$('date').value=new Date().toLocaleDateString('en-CA',{timeZone:'Europe/Moscow'});$('login').hidden=true;$('workspace').hidden=false;$('logout').hidden=false;status('')});
+on('logout','click',()=>location.reload());
+on('lookup','submit',getSchedule);
+for(const id of ['date','group'])on(id,'change',()=>{$('lesson').replaceChildren();$('lessonForm').hidden=true});
+on('lesson','change',async()=>{if(!$('lesson').value){$('lessonForm').hidden=true;return}makeLesson(await admin('lessons/'+$('lesson').value))});
+on('newLesson','click',()=>{const d=$('date').value;const sem=choices.semesters.find(s=>d>=s.date_from&&d<=s.date_to);const weekday=new Date(d+'T12:00:00').getDay();makeLesson({semester_id:sem?.id,group_id:Number($('group').value),day_of_week:weekday>=1&&weekday<=5?weekday:1,lesson_number:1})});
+on('lessonForm','submit',async()=>{const data=read('lessonFields');await admin('lessons'+(currentLesson?'/'+currentLesson.id:''),currentLesson?'PUT':'POST',data);await getSchedule();status('Занятие сохранено')});
+on('deleteLesson','click',async()=>{if(!currentLesson||!confirm('Удалить занятие во всех неделях?'))return;await admin('lessons/'+currentLesson.id,'DELETE');await getSchedule();status('Занятие удалено')});
+on('quickRoom','click',async()=>{const ids=read('lessonFields').room_ids;if(ids.length!==1)throw Error('Для быстрой замены выберите один кабинет');await admin('lessons/'+currentLesson.id+'/room','PUT',{room_id:ids[0],expected_rooms:currentLesson.room_ids});await getSchedule();status('Кабинет изменён')});
+async function loadCatalog(){records=(await admin('catalogs/'+$('catalogName').value)).items;select('catalogRecord',records,'Новая запись');showRecord()}
+function showRecord(){const r=records.find(r=>String(r.id)===$('catalogRecord').value)||{};$('catalogFields').replaceChildren();const def=catalogDefs.find(d=>d.id===$('catalogName').value);for(const k of def.fields){let items=choices[ref[k]];if(k==='course')items=range(1,5);if(k==='education_level')items=['бакалавриат','специалитет'].map(v=>({id:v,label:v}));input('catalogFields',k,r[k],{items,numeric:['course','program_id','floor_id'].includes(k),optional:k==='floor_id'})}$('deleteRecord').hidden=!r.id}
+on('catalogName','change',loadCatalog);on('catalogRecord','change',showRecord);
+on('catalogForm','submit',async()=>{const id=$('catalogRecord').value;await admin('catalogs/'+$('catalogName').value+(id?'/'+id:''),id?'PUT':'POST',read('catalogFields'));await loadChoices();await loadCatalog();status('Запись сохранена')});
+on('deleteRecord','click',async()=>{if(!confirm('Удалить запись справочника?'))return;await admin('catalogs/'+$('catalogName').value+'/'+$('catalogRecord').value,'DELETE');await loadChoices();await loadCatalog();status('Запись удалена')});
+async function loadMap(){project=await request('/api/v1/building-map');select('floor',project.floors.map(f=>({id:f.floor,label:f.name})));showFloor()}
+function floor(){return project.floors.find(f=>String(f.floor)===$('floor').value)}
+function room(){return floor().items.find(i=>i.id===$('mapRoom').value)}
+function showFloor(){select('mapRoom',floor().items.filter(i=>i.type==='room').map(i=>({id:i.id,label:(i.code||'')+' '+i.title})));showMapRoom()}
+function svg(tag,attrs){const n=document.createElementNS('http://www.w3.org/2000/svg',tag);for(const [k,v] of Object.entries(attrs))n.setAttribute(k,v);return n}
+function drawMap(){const el=$('mapPreview');el.replaceChildren();for(const i of floor().items){if(i.rings){for(const ring of i.rings)el.append(svg('polygon',{points:ring.map(p=>p.join(',')).join(' '),fill:i.type==='outline'?'#c1d1e2':'#fff',stroke:'#708399','stroke-width':1}))}else if(i.type==='room'){const selected=i===room(),x=selected?Number($('mapFields_x').value):i.x,y=selected?Number($('mapFields_y').value):i.y;el.append(svg('circle',{cx:x,cy:y,r:selected?8:4,fill:selected?'#c32d40':'#1760ad'}));const t=svg('text',{x:x+6,y:y-5,'font-size':10});t.textContent=i.code;el.append(t)}}}
+function showMapRoom(){const r=room();$('mapFields').replaceChildren();for(const k of ['code','title','note','x','y'])input('mapFields',k,r[k],{numeric:k==='x'||k==='y',step:'any',optional:k==='note'});drawMap()}
+on('floor','change',showFloor);on('mapRoom','change',showMapRoom);
+on('mapPreview','click',e=>{const el=$('mapPreview'),p=el.createSVGPoint();p.x=e.clientX;p.y=e.clientY;const q=p.matrixTransform(el.getScreenCTM().inverse());$('mapFields_x').value=Math.round(q.x);$('mapFields_y').value=Math.round(q.y);drawMap()});
+on('mapFields','input',drawMap);
+on('mapForm','submit',async()=>{const data=read('mapFields');data.note??='';await admin('map/'+encodeURIComponent(room().id),'PUT',data);Object.assign(room(),data);showMapRoom();status('Карта обновлена')});
+async function loadAudit(){const data=await admin('audit');$('auditRows').replaceChildren(...data.items.map(r=>{const tr=document.createElement('tr');for(const v of [new Date(r.created_at).toLocaleString('ru-RU',{timeZone:'Europe/Moscow'}),r.action,r.entity,r.record_id]){const td=document.createElement('td');td.textContent=v;tr.append(td)}return tr}))}
+on('refreshAudit','click',loadAudit);
+document.querySelectorAll('nav button').forEach(b=>b.addEventListener('click',async()=>{for(const x of document.querySelectorAll('nav button')){x.setAttribute('aria-selected',String(x===b));$(x.dataset.tab).hidden=x!==b}try{status('');if(b.dataset.tab==='catalog')await loadCatalog();if(b.dataset.tab==='map')await loadMap();if(b.dataset.tab==='audit')await loadAudit()}catch(e){status(e.message)}}));
