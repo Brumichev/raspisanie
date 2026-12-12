@@ -43,5 +43,6 @@
 - [Требования и критерии приёмки](docs/requirements.md)
 - [Архитектура и диаграммы](docs/architecture.md)
 - [Модель данных](docs/data-model.md)
+- [Проверка административной панели](docs/admin-testing.md)
 - [Журнал использования LLM](docs/llm-log.md)
 - [Перечень объектов интеллектуальной собственности](docs/intellectual-property.md)
