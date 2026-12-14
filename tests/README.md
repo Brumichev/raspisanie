@@ -9,7 +9,7 @@ python -m pip install ./apps/backend ./apps/bot coverage==7.10.7
 PYTHONPATH=apps/backend:apps/backend/tests python -m unittest -v test_admin_extended test_public_routes test_bot
 ```
 
-56 модульных тестов (версия 6e2731d) выполняются без запущенного приложения.
+56 модульных тестов (версия 01adb09) выполняются без запущенного приложения.
 
 ## Интеграционный тест
 
@@ -50,4 +50,19 @@ PYTHONPATH=apps/backend python -m coverage run --append --source=apps/backend/sr
 python -m coverage report -m
 ```
 
-Для версии 6e2731d модульное покрытие составляет 81 %, совокупное — 87 %. Измерение не охватывает JavaScript и реальную интеграцию Telegram. [Результаты CI](https://github.com/Brumichev/raspisanie/actions/runs/49008409075).
+Для версии 01adb09 модульное покрытие составляет 81 %, совокупное — 87 %. Измерение не охватывает JavaScript и реальную интеграцию Telegram. [Результаты CI](https://github.com/Brumichev/raspisanie/actions/runs/49017519906).
+
+## Результаты Staging
+
+Версия 01adb09, 12.12.2026: 600 запросов, 0 ошибок и превышений порога 250 мс. Измеряется задержка API, а не полная задержка интерфейса.
+
+| Сценарий | Параллельных запросов | p95, мс |
+| --- | ---: | ---: |
+| Расписание | 10 | 49,68 |
+| Расписание | 25 | 91,50 |
+| Расписание | 50 | 160,76 |
+| Поиск кабинета | 10 | 45,45 |
+| Поиск кабинета | 25 | 97,12 |
+| Поиск кабинета | 50 | 121,37 |
+
+Сквозная проверка профиля, расписания, поиска кабинета и изменения занятия пройдена. Проверка запроса без авторизации (401) и конфликта (409) пройдена. [Запуск Staging и Production](https://github.com/Brumichev/raspisanie/actions/runs/49017519910).
