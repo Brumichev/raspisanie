@@ -6,7 +6,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 from aiogram.enums import ChatType
 
-path = Path(__file__).resolve().parents[2] / "bot" / "src" / "main.py"
+path = Path(__file__).resolve().parents[2] / "apps" / "bot" / "src" / "main.py"
 spec = importlib.util.spec_from_file_location("schedule_bot", path)
 bot = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(bot)

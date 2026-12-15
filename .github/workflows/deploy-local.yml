@@ -38,7 +38,7 @@ jobs:
           python -m ruff check .
           python -m ruff format --check .
           node --check apps/miniapp/src/app.js
-          $env:PYTHONPATH = 'apps/backend;apps/backend/tests'
+          $env:PYTHONPATH = 'apps/backend;tests/unit'
           python -m unittest -v test_admin_extended test_public_routes test_bot
           docker build -f apps/backend/Dockerfile -t "raspisanie-api:${env:RELEASE_TAG}" .
           docker build -f apps/admin/Dockerfile -t "raspisanie-admin:${env:RELEASE_TAG}" .

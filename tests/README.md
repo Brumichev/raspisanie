@@ -6,7 +6,7 @@
 
 ```sh
 python -m pip install ./apps/backend ./apps/bot coverage==7.10.7
-PYTHONPATH=apps/backend:apps/backend/tests python -m unittest -v test_admin_extended test_public_routes test_bot
+PYTHONPATH=apps/backend:tests/unit python -m unittest -v test_admin_extended test_public_routes test_bot
 ```
 
 56 модульных тестов (версия 01adb09) выполняются без запущенного приложения.
@@ -16,7 +16,7 @@ PYTHONPATH=apps/backend:apps/backend/tests python -m unittest -v test_admin_exte
 Установите TEST_DATABASE_URL с адресом отдельной тестовой PostgreSQL и выполните:
 
 ```sh
-PYTHONPATH=apps/backend python -m unittest discover -s apps/backend/tests -p test_admin_integration.py -v
+PYTHONPATH=apps/backend python -m unittest discover -s tests/integration -p test_admin_integration.py -v
 ```
 
 Тест создаёт и удаляет собственную временную схему. Не используйте рабочую БД.
@@ -44,9 +44,9 @@ python tests/performance.py --base-url http://localhost:8000 --group-id 1 --date
 ## Покрытие Python-кода
 
 ```sh
-PYTHONPATH=apps/backend:apps/backend/tests python -m coverage run --source=apps/backend/src,apps/bot/src -m unittest -v test_admin_extended test_public_routes test_bot
+PYTHONPATH=apps/backend:tests/unit python -m coverage run --source=apps/backend/src,apps/bot/src -m unittest -v test_admin_extended test_public_routes test_bot
 python -m coverage report -m
-PYTHONPATH=apps/backend python -m coverage run --append --source=apps/backend/src,apps/bot/src -m unittest discover -s apps/backend/tests -p test_admin_integration.py -v
+PYTHONPATH=apps/backend python -m coverage run --append --source=apps/backend/src,apps/bot/src -m unittest discover -s tests/integration -p test_admin_integration.py -v
 python -m coverage report -m
 ```
 

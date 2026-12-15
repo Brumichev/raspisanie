@@ -35,7 +35,7 @@ class AdminIntegration(unittest.TestCase):
             try:
                 test_url = make_conninfo(url, options="-c search_path=" + schema)
                 with psycopg.connect(test_url) as conn:
-                    root = Path(__file__).resolve().parents[3]
+                    root = Path(__file__).resolve().parents[2]
                     for migration in sorted((root / "database" / "migrations").glob("*.sql")):
                         conn.execute(migration.read_text(encoding="utf-8"))
                     conn.execute("""INSERT INTO semesters (academic_year,semester_name,date_from,date_to) VALUES ('2026','Осень','2026-09-01','2026-12-31');

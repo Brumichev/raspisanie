@@ -25,7 +25,7 @@ docker compose --env-file .env -f infra/compose.yaml --profile admin up -d --bui
 
 ```sh
 python -m pip install -e apps/backend
-python -m unittest discover -s apps/backend/tests -p test_admin_extended.py -v
+python -m unittest discover -s tests/unit -p test_admin_extended.py -v
 ```
 
 Для проверки с PostgreSQL запустите стенд с отдельной тестовой базой и проверьте изменение расписания и карты из Mini App. Не используйте рабочую базу для тестовых изменений.

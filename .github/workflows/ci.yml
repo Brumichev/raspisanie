@@ -36,7 +36,7 @@ jobs:
           MINIAPP_URL=https://example.org python -c "from src.main import main_keyboard, get_webapp_url; assert main_keyboard(get_webapp_url()).keyboard[0][0].web_app.url == 'https://example.org'"
       - name: Модульные тесты приложения
         env:
-          PYTHONPATH: apps/backend:apps/backend/tests
+          PYTHONPATH: apps/backend:tests/unit
         run: |
           python -m coverage run --source=apps/backend/src,apps/bot/src -m unittest -v test_admin_extended test_public_routes test_bot
           python -m coverage report -m
@@ -44,7 +44,7 @@ jobs:
         env:
           PYTHONPATH: apps/backend
         run: |
-          TEST_DATABASE_URL="$DATABASE_URL" python -m coverage run --append --source=apps/backend/src,apps/bot/src -m unittest discover -s apps/backend/tests -p test_admin_integration.py -v
+          TEST_DATABASE_URL="$DATABASE_URL" python -m coverage run --append --source=apps/backend/src,apps/bot/src -m unittest discover -s tests/integration -p test_admin_integration.py -v
           python -m coverage report -m
       - name: Проверка запуска API и Mini App
         run: |
